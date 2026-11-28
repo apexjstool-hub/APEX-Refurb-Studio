@@ -1,7 +1,7 @@
 name: Publish APEX 4.4.59 Smart Pallet Visibility Fix
 on:
   push:
-    branches: [feature/smart-pallet-4459]
+    branches: [feature/pallet-visibility-4459]
   workflow_dispatch:
 permissions:
   contents: write
