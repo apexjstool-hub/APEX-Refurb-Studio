@@ -1,0 +1,5 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),board=require('../src/workshop-board');
+const row=(key,status='Active',deletedAt=null)=>({job:{status},asset:{deletedAt},summary:{key}});
+test('groups each active job once and preserves special respray stages',()=>{const rows=[row('order'),row('respray-sent'),row('respray-returned'),row('fit'),row('qc'),row('order','On Hold'),row('unknown'),row('completed','Completed'),row('order','Active','deleted')];const lanes=board.group(rows);assert.equal(lanes.reduce((n,l)=>n+l.rows.length,0),7);assert.equal(lanes.find(l=>l.key==='respray').rows.length,2);assert.equal(lanes.find(l=>l.key==='hold').rows.length,1);assert.equal(lanes.find(l=>l.key==='review').rows.length,1);});
+test('progress is bounded and unknown work is not displayed as finished',()=>{assert.equal(board.progress({required:4,fitted:2}),50);assert.equal(board.progress({required:4,fitted:8}),100);assert.equal(board.progress({required:4,fitted:-1}),0);assert.equal(board.progress({required:0,fitted:0}),null);});
