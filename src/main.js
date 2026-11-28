@@ -776,7 +776,7 @@ app.whenReady().then(()=>{
  ipcMain.handle('inventory:printAssetLabel',secured(input=>require('./label-output').outputLabel(input,win,'print')));
  ipcMain.handle('inventory:exportXlsx',secured(async (rows,kind,palletName)=>{
   if(!Array.isArray(rows)||rows.length>30001)return {ok:false,error:'Too many spreadsheet rows.'};
-  const title=kind==='refurb-parts'?'Refurb Parts Required':kind==='inventory'?'Inventory':kind==='orders'?'Purchase Orders':'Parts Needed';
+  const title=kind==='refurb-parts'?'Refurb Parts Required':kind==='inventory'?'Inventory':kind==='orders'?'Purchase Orders':kind==='custom-report'?'Custom Report':'Parts Needed';
   const label=kind==='refurb-parts'&&typeof palletName==='string'?palletName.replace(/[^a-z0-9 _-]/gi,'_').trim().slice(0,64):'';
   const suffix=label?'-Pallet-'+label:'';
   const result=await dialog.showSaveDialog(win,{title:'Export '+title+' to Excel',defaultPath:'APEX-'+title.replaceAll(' ','-')+suffix+'-'+new Date().toISOString().slice(0,10)+'.xlsx',filters:[{name:'Excel workbook',extensions:['xlsx']}]});
