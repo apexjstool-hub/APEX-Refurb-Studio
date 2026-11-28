@@ -7,6 +7,7 @@
  const filterNames={all:'All active',order:'Needs ordering',delivery:'Parts ordered',fit:'Ready to fit',respray:'Awaiting respray',both:'Both required',qc:'Awaiting QC',hold:'On hold'};
  let view='queue',purchase='parts',filter='all',query='',laneQuery='',page=0,returnToQueue=false,queueScroll=0;
  const selected=new Set(),homes=new Map();
+ let boardMode=false;
  const snapshot=()=>window.ApexWorkflowSnapshot;
  const esc=html,locked=j=>['Completed','On Hold'].includes(j.status);
  const spray=p=>/respray|re[ -]?spray|paint/i.test(String(p.name||''));
@@ -37,6 +38,23 @@
   for(const id of ['rwBulkSelected','rwPrintSelected','rwClearSelection'])$(id).disabled=!selected.size;
  }
  // Keep the queue read-only; edit single-device work in Device Details.
+ function drawBoard(list,visible,loaded,pages){
+  const model=window.ApexWorkshopBoard,table=$('rwQueueTable');if(!model||!table)return;
+  let toggle=$('wbToggle'),board=$('wbBoard');
+  if(!toggle){toggle=document.createElement('div');toggle.id='wbToggle';toggle.className='wb-toggle';toggle.innerHTML='<button type="button" class="secondary" data-wb-mode="table">Table view</button><button type="button" class="secondary" data-wb-mode="board">Workshop Board</button>';table.before(toggle);
+   toggle.querySelectorAll('button').forEach(b=>b.onclick=()=>{boardMode=b.dataset.wbMode==='board';drawQueue();});}
+  if(!board){board=document.createElement('div');board.id='wbBoard';table.after(board);}
+  toggle.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.wbMode==='board')===boardMode)));
+  table.hidden=boardMode;board.hidden=!boardMode;if(!boardMode){board.replaceChildren();return;}
+  const counts=new Map(model.group(list).map(l=>[l.key,l.rows.length]));
+  board.innerHTML='<p class="wb-note">'+(loaded?'Live saved workflow · one card per job · use Open device to update progress.':'Waiting for refurbishment records…')+'</p><div class="wb-board">'+model.group(visible).map(l=>'<section class="wb-lane" data-lane="'+l.key+'"><h3>'+esc(l.label)+' <span>'+counts.get(l.key)+'</span></h3>'+ (l.rows.length?l.rows.map(r=>{
+   const s=r.summary||{},id=r.job.assetId,p=model.progress(s),parts=(s.parts||[]).filter(x=>Number(x.fitted)<Number(x.required)&&!/\\bsmart[\\s_-]*key\\b/i.test(x.name||'')).map(x=>x.name).join(', ');
+   return '<article class="wb-card"><label><input type="checkbox" data-wb-select="'+esc(id)+'" '+(selected.has(id)?'checked':'')+' aria-label="Select '+esc(id)+'"> <strong>'+esc(id)+'</strong></label><b>'+esc(deviceName(r.asset))+'</b><small>'+esc(r.asset.pallet||'No pallet')+' · '+esc(r.asset.location||'Unassigned')+'</small><small>Engineer: '+esc(r.job.technician||'Unassigned')+'</small><small>Parts: '+esc(s.partsStatus||'Not recorded')+'</small><small>Respray: '+esc(s.resprayStatus||'Not recorded')+'</small>'+(parts?'<small>'+esc(parts)+'</small>':'')+(p===null?'':'<progress max="100" value="'+p+'" aria-label="Repair units completed"></progress><small>'+p+'% recorded repair progress</small>')+'<small>'+esc(s.next||'Review job')+'</small><button type="button" class="secondary" data-wb-open="'+esc(id)+'">Open device</button></article>';
+  }).join(''):'<p class="wb-empty">No jobs on this page</p>')+'</section>').join('')+'</div><div class="rw-pagebar"><span>'+list.length+' jobs · Page '+(page+1)+' of '+pages+'</span><div><button type="button" class="secondary" data-wb-page="-1" '+(page===0?'disabled':'')+'>Previous</button><button type="button" class="secondary" data-wb-page="1" '+(page>=pages-1?'disabled':'')+'>Next</button></div></div>';
+  board.querySelectorAll('[data-wb-open]').forEach(b=>b.onclick=()=>openDevice(b.dataset.wbOpen));
+  board.querySelectorAll('[data-wb-page]').forEach(b=>b.onclick=()=>{page+=Number(b.dataset.wbPage);drawQueue();});
+  board.querySelectorAll('[data-wb-select]').forEach(b=>b.onchange=()=>{if(b.checked)selected.add(b.dataset.wbSelect);else selected.delete(b.dataset.wbSelect);drawQueue();});
+ }
  function drawQueue(){
   const rows=entries(),valid=new Set(rows.map(r=>r.job.assetId));for(const id of selected)if(!valid.has(id))selected.delete(id);
 
@@ -61,7 +79,7 @@
   $('rwFilters').querySelectorAll('[data-rw-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.rwFilter;page=0;drawQueue();});
   $('rwQueueSummary').querySelectorAll('[data-rw-metric]').forEach(b=>b.onclick=()=>{filter=b.dataset.rwMetric;page=0;drawQueue();});
   $('rwQueueTable').querySelectorAll('[data-rw-action]').forEach(b=>b.onclick=()=>runAction(b.dataset.rwAction,b.dataset.rwId,b.dataset.rwPart));
-  selectionState();syncSelectAll();
+  selectionState();syncSelectAll();drawBoard(list,visible,loaded,pages);
  }
  function drawLane(){
   const lane=view==='resprayLane'?'respray':'parts';
