@@ -27,8 +27,8 @@ test('Diagnostics protocol over LAN preserves evidence and transfers exactly onc
   parts: [{name: 'Digitiser', qty: 1, received: 1, fitted: 1}], qc: {}};
  fs.writeFileSync(file, JSON.stringify({items: [asset], operations: {jobs: {[asset.id]: job}}}));
  const child = spawn(process.execPath, [path.join(__dirname, '../hub/server.js')], {
-  env: {...process.env, APEX_HUB_HOST: '127.0.0.1', APEX_HUB_BROADCAST: '0',
-   APEX_HUB_PORT: String(port), APEX_HUB_DISCOVERY_PORT: String(await freePort()), APEX_HUB_DATA_DIR: dir}
+  env: {...process.env, APEX_HUB_HOST: '127.0.0.1',
+   APEX_HUB_PORT: String(port), APEX_HUB_DATA_DIR: dir}
  });
  t.after(async () => {
   if (child.exitCode === null && child.signalCode === null) {

@@ -40,7 +40,8 @@ function processFinalQc(data, request) {
  const event = digest([{id, serial}, request.revision]);
  if (!request.revision || request.eventId !== event || request.confirmed !== true) return failure('Invalid completion event.');
  const receipt = {ok: true, protocol: 1, eventId: event, assetId: id, completed: true, location};
- if (data.finalQcReceipts?.[event] === id) return receipt;
+ const previousReceipt = data.finalQcReceipts?.[event];
+ if (previousReceipt?.id === id && previousReceipt.createdAt === asset.createdAt) return receipt;
  if (request.revision !== revision) return failure('Asset or refurbishment work changed. Reload Final QC.');
  if (String(asset.location).toLowerCase() === location.toLowerCase() ||
      data.pallets.some(pallet => pallet.name === asset.pallet && String(pallet.storageLocation).toLowerCase() === location.toLowerCase())) {
@@ -71,7 +72,7 @@ function processFinalQc(data, request) {
  draft.items[index] = updated;
  draft.operations = workflow.completeDiagnosticQC(draft.operations, draft.items, id);
  if (!draft.locations.some(name => name.toLowerCase() === location.toLowerCase())) draft.locations.push(location);
- draft.finalQcReceipts = {...draft.finalQcReceipts, [event]: id};
+ draft.finalQcReceipts = {...draft.finalQcReceipts, [event]: {id, createdAt: asset.createdAt}};
  draft.version++;
  return {...receipt, draft};
 }

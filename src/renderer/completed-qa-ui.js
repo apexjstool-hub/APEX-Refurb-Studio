@@ -163,7 +163,14 @@
    await refresh(true);render();notify('Pallet '+found.name+' returned to active storage.');
   }catch(e){notify(e.message,'error');}finally{busy=false;}
  }
+ let archiveRevision;
+ function refreshArchivedJobs(){
+  const revision=JSON.stringify(archive().assets.map(asset=>[asset.id,asset.updatedAt]));
+  if(revision===archiveRevision)return;
+  archiveRevision=revision;
+  loadWorkflow().then(()=>{if(active())render();});
+ }
  const previous=setPage;
- setPage=function(page,force){const ok=previous(page,force);if(ok&&page==='completedQA'){render();loadWorkflow().then(()=>{if(active())render();});}return ok;};
- window.ApexCompletedQAUI={render:()=>{if(active())render();},report};
+ setPage=function(page,force){const ok=previous(page,force);if(ok&&page==='completedQA'){render();archiveRevision=undefined;refreshArchivedJobs();}return ok;};
+ window.ApexCompletedQAUI={render:()=>{if(active()){render();refreshArchivedJobs();}},report};
 })();
