@@ -1,4 +1,4 @@
-// APEX Cloud Connect 3.2 — signed, single-use, upload-only credentials.
+// APEX Cloud Connect 3.2 — signed, single-use, device-scoped credentials.
 // Deploy with verify_jwt=false: requests are authenticated by this handler, not anonymously trusted.
 // SUPABASE_SERVICE_ROLE_KEY must ONLY exist in Edge Function environment.
 import {createClient} from 'npm:@supabase/supabase-js@2';
@@ -61,10 +61,13 @@ Deno.serve(async(req)=>{
    const nonce=crypto.randomUUID();const {error}=await db.from('apex_portable_challenges').insert({nonce,device_id:body.deviceId,expires_at:new Date(Date.now()+45000).toISOString()});
    return error?response(503,{ok:false,error:'Challenge failed'}):response(200,{ok:true,nonce});
   }
-  if(!['ping','upload'].includes(action)||!uuid.test(String(body.nonce||'')))return response(400,{ok:false,error:'Invalid signed request'});
+  const qc=['qc-lookup','qc-complete'].includes(action);
+  if((!qc&&!['ping','upload'].includes(action)) || !uuid.test(String(body.nonce||'')))return response(400,{ok:false,error:'Invalid signed request'});
   const eventId=String(body.eventId||''),assetId=String(body.assetId||'').trim().toUpperCase();
   if(action==='upload'&&(!/^[A-Za-z0-9_.:-]{12,120}$/.test(eventId)||!asset.test(assetId)||!body.report||Array.isArray(body.report)||typeof body.report!=='object'||String(body.report.assetId||body.report.id||'').toUpperCase()!==assetId))return response(400,{ok:false,error:'Invalid diagnostic report'});
-  const payload=action==='upload'?JSON.stringify(body.report):'';
+  if(qc&&(!body.report||Array.isArray(body.report)||typeof body.report!=='object'
+   ||body.report.id!==assetId||String(body.report.eventId||'')!==eventId||(action==='qc-complete'&&body.report.protocol!==1)))return response(400,{ok:false,error:'Invalid Final QC report'});
+  const payload=action==='upload'||qc?JSON.stringify(body.report):'';
   if(payload.length>260000)return response(413,{ok:false,error:'Report too large'});
   const message=`APEX-PORTABLE-V1\n${action}\n${body.deviceId}\n${body.nonce}\n${eventId}\n${assetId}\n${await digest(payload)}`;
   if(!await verify(device.public_key,message,String(body.signature||'')))return response(401,{ok:false,error:'Invalid SSD signature'});
@@ -72,6 +75,11 @@ Deno.serve(async(req)=>{
   const {data:used,error:ce}=await db.from('apex_portable_challenges').update({used_at:new Date().toISOString()}).eq('nonce',body.nonce).eq('device_id',body.deviceId).is('used_at',null).gt('expires_at',new Date().toISOString()).select('nonce');
   if(ce||!used||used.length!==1)return response(409,{ok:false,error:'Challenge expired or already used'});
   if(action==='ping')return response(200,{ok:true,connected:true,mode:'portable-cloud'});
+  if(qc){
+   const {data,error}=await db.rpc('apex_final_qc',{p_request:{...body.report,action:action.slice(3),protocol:1},p_device_id:body.deviceId});
+   if(error)return response(error.code==='42501'?403:error.code==='22023'?400:409,{ok:false,error:error.message});
+   return response(200,data);
+  }
   const {data,error}=await db.rpc('apex_receive_device_intake',{p_source:'diagnostics',p_event_id:eventId,p_asset_id:assetId,p_report:body.report});
   if(error)return response(error.code==='22023'?400:error.code==='42501'?403:409,{ok:false,error:'Intake rejected',code:error.code});
   await db.from('apex_portable_devices').update({last_used_at:new Date().toISOString()}).eq('device_id',body.deviceId);

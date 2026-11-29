@@ -9,6 +9,7 @@ const dgram=require('node:dgram');
 const core=require('../src/inventory-core');
 const workflow=require('../src/refurb-workflow');
 const assetActivity=require('../src/asset-activity');
+const {processFinalQc}=require('../src/final-qc');
 const {importDiagnostic}=require('../src/diagnostic-intake');
 const {importRefurb}=require('../src/refurb-intake');
 const maintenance=require('../src/record-maintenance');
@@ -116,7 +117,7 @@ function registerIncomingLocation(item){
  if(name&&name!=='Unassigned'&&!data.locations.some(x=>x.toLowerCase()===name.toLowerCase()))data.locations.push(name);
 }
 data.operations=workflow.init(data.operations);data.pallets=Array.isArray(data.pallets)?data.pallets:[];data.version=Number.isSafeInteger(data.version)?data.version:0;
-function save(){assetActivity.capture(data);const temp=dbPath+'.tmp';fs.writeFileSync(temp,JSON.stringify(data),{mode:0o600});fs.renameSync(temp,dbPath);}
+function save(snapshot=data){assetActivity.capture(snapshot);const temp=dbPath+'.tmp';fs.writeFileSync(temp,JSON.stringify(snapshot),{mode:0o600});fs.renameSync(temp,dbPath);}
 function hubBackupFiles(){return [
  {name:'inventory.json',path:dbPath},
  {name:'trusted-devices.json',path:devicesPath,required:false},
@@ -163,6 +164,13 @@ const server=http.createServer(async(req,res)=>{
     const pathname=new URL(req.url,'http://localhost').pathname;
     if(req.method==='GET'&&pathname==='/')return statusPage(res);
     if(req.method==='GET'&&pathname==='/health')return json(res,200,{ok:true,service:'APEX Shared Inventory Hub',version:data.version});
+    if(pathname==='/v1/final-qc' && req.method==='POST'){
+      if(!restrictedCredential(req,'diagnostics')||!trustedLocal(req.socket.remoteAddress))
+       return json(res,401,{ok:false,error:'Approved local Diagnostics connection required.'});
+      const {draft,...result}=processFinalQc(data,await body(req));
+      if(draft){save(draft);data=draft;}
+      return json(res,result.ok?200:409,result);
+    }
     if(pathname==='/v1/diagnostic-intake' && req.method==='GET'){const approved=restrictedCredential(req,'diagnostics');if(approved)markDeviceRequest(req,'diagnostics');return json(res,approved?200:401,approved?{ok:true,service:'APEX Diagnostics intake'}:{ok:false,error:'Invalid diagnostic intake token.'});}
     if(pathname==='/v1/diagnostic-intake' && req.method==='POST'){
       if(!restrictedCredential(req,'diagnostics'))return json(res,401,{ok:false,error:'Invalid diagnostic intake token.'});

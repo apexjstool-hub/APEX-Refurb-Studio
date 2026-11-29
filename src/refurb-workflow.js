@@ -476,5 +476,15 @@ function outstanding(state){const s=init(state);const output=[];
  for(const j of Object.values(s.jobs))for(const p of j.parts){const ordered=s.orders.filter(o=>o.status!=='Draft').flatMap(o=>o.lines).filter(l=>l.assetId===j.assetId&&l.partId===p.id).reduce((n,l)=>n+l.qty-l.received,0);output.push({...p,assetId:j.assetId,toOrder:Math.max(0,p.qty-p.received-ordered),onOrder:ordered});}
  return output;
 }
-module.exports={init,ensure,syncRefurb,apply,outstanding,autoDraft,STATUSES,PART_STATUSES,QC};
+function completeDiagnosticQC(state, assets, id) {
+ const job = ensure(state, id, assets);
+ const time = stamp();
+ job.qc = {...job.qc, ...Object.fromEntries(QC.map(check => [check, true]))};
+ job.status = 'Completed';
+ job.updatedAt = time;
+ history(state, 'Completed QA sign-off', 'Final QC passed in APEX Diagnostics.', id, 'APEX Diagnostics');
+ return reconcilePartsBoards(state);
+}
+
+module.exports={completeDiagnosticQC,init,ensure,syncRefurb,apply,outstanding,autoDraft,STATUSES,PART_STATUSES,QC};
 
