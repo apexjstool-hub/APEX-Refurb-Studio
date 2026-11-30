@@ -774,6 +774,7 @@ app.whenReady().then(()=>{
  ipcMain.handle('inventory:labelStudioSettings',secured(input=>{const store=require('./label-studio-settings'),file=path.join(userDir(),'label-studio-settings.json');return {ok:true,settings:input?.action==='save'?store.save(file,input):store.read(file)};}));
  ipcMain.handle('inventory:saveLabelPdf',secured(input=>require('./label-output').outputLabel(input,win,'pdf')));
  ipcMain.handle('inventory:printAssetLabel',secured(input=>require('./label-output').outputLabel(input,win,'print')));
+ ipcMain.handle('inventory:recoverLabelOutput',secured(()=>require('./label-output').recoverLabelOutput()));
  ipcMain.handle('inventory:exportXlsx',secured(async (rows,kind,palletName)=>{
   if(!Array.isArray(rows)||rows.length>30001)return {ok:false,error:'Too many spreadsheet rows.'};
   const title=kind==='refurb-parts'?'Refurb Parts Required':kind==='inventory'?'Inventory':kind==='orders'?'Purchase Orders':kind==='custom-report'?'Custom Report':'Parts Needed';

@@ -17,6 +17,7 @@ function setup(overrides={}){
    return {ok:true,settings:{...saved}};
   },
   async printAssetLabel(payload){prints.push(structuredClone(payload));return overrides.print?overrides.print(payload):{ok:true};},
+  async recoverLabelOutput(){return {ok:true,recovered:true};},
   async saveLabelPdf(payload){pdfs.push(structuredClone(payload));return overrides.pdf?overrides.pdf(payload):{ok:true};}
  };
  const window={
@@ -86,3 +87,6 @@ test('failed recreation of an already valid sticker keeps it printable',async()=
  let fail=false;const h=setup({save:()=>{if(fail)throw Error('Save failed');}});await create(h);
  fail=true;await h.get('qaCreate').onclick();assert.equal(h.get('qaPrint').disabled,false);assert.equal(h.get('qaPdf').disabled,false);
 });
+
+test('thirty consecutive new serials print without restarting or waiting for preview',async()=>{const h=setup();await create(h);for(let i=0;i<30;i++){h.get('qaSerial').value='SERIAL-'+i;h.get('qaSerial').oninput();await h.get('qaCreate').onclick();assert.equal(h.get('qaPrint').disabled,false);await h.get('qaPrint').onclick();assert.equal(h.get('qaPrint').disabled,false);assert.equal(h.prints.at(-1).qa.serial,'SERIAL-'+i);}assert.equal(h.prints.length,30);});
+test('manual recovery releases a stuck request and ignores its late result',async()=>{let finish;let count=0;const h=setup({print:()=>++count===1?new Promise(r=>{finish=r;}):{ok:true}});await create(h);const pending=h.get('qaPrint').onclick();assert.equal(h.get('qaPrint').disabled,true);await h.get('qaRecoverPrint').onclick();assert.equal(h.get('qaPrint').disabled,false);assert.equal(h.get('qaPdf').disabled,false);await h.get('qaPrint').onclick();finish({ok:false,error:'Late old error'});await pending;assert.equal(h.get('qaPrint').disabled,false);assert.equal(h.prints.length,2);assert.ok(!h.messages.includes('Late old error'));});

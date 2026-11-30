@@ -3,7 +3,7 @@
  const studio=$('customLabelStudioContent'),qaHost=$('qaStickerStudioContent');if(!studio||!qaHost)return;
  const esc=window.ApexCustomLabels.escape||function(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));};
  const sizes={'2x1':'2 × 1 inch · 50.8 × 25.4 mm','50x25':'50 × 25 mm','50x30':'50 × 30 mm','60x40':'60 × 40 mm','40x30':'40 × 30 mm','80x30':'80 × 30 mm'};
- let prefs=null,loading=false,printing=false,selected=new Set(),generation=0,refreshCurrentQA=()=>{};
+ let prefs=null,loading=false,printing=false,outputGeneration=0,selected=new Set(),generation=0,refreshCurrentQA=()=>{};
  function today(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
  function paper(prefix){return `<div class="ls-inline"><label class="field">Label size<select id="${prefix}Size">${Object.entries(sizes).map(([key,name])=>`<option value="${key}">${name}</option>`).join('')}</select></label><label class="field">Printer resolution<select id="${prefix}Dpi"><option value="203">203 dpi</option><option value="300">300 dpi</option><option value="600">600 dpi</option></select></label></div>`;}
  const help='<p class="ls-print-help">Match the paper size and DPI in your printer driver. Print at 100% / Actual size with no margins. Preview and PDF use the same layout as the printed label.</p>';
@@ -14,21 +14,22 @@
   frame.removeAttribute('srcdoc');frame.src=new URL('asset-label-page.html',window.ApexPreviewBase||location.href).href+'?label='+encodeURIComponent(JSON.stringify({...payload,preview:true}));
  }
  async function output(payload,mode,buttons,status,canOutput=()=>true){
-  if(printing)return;printing=true;refreshCurrentQA();buttons.forEach(b=>b.disabled=true);
+  if(printing)return;const operation=++outputGeneration;printing=true;refreshCurrentQA();buttons.forEach(b=>b.disabled=true);
   const message=mode==='pdf'?'Choose where to save the sticker PDF.':'Opening Windows printer dialog… Check for a printer window.';
   status.dataset.qaOutputMessage='1';status.textContent=message;
   let finalMessage='';
   try{
    const r=await (mode==='pdf'?api.saveLabelPdf(payload):api.printAssetLabel(payload));
+   if(operation!==outputGeneration)return;
    if(!r?.ok&&!r?.cancelled)throw Error(r?.error||'Unable to print label.');
    finalMessage=r.ok?(mode==='pdf'?'Label PDF saved.':'Sticker sent to printer.'): 'Output cancelled. Sticker is ready to retry.';
    if(r.ok)notify(finalMessage);
-  }catch(e){finalMessage=e.message||'Unable to print sticker.';notify(finalMessage);}
-  finally{printing=false;buttons.forEach(b=>{if(b.isConnected)b.disabled=!canOutput();});refreshCurrentQA(finalMessage);}
+  }catch(e){if(operation===outputGeneration){finalMessage=e.message||'Unable to print sticker.';notify(finalMessage);}}
+  finally{if(operation===outputGeneration){printing=false;buttons.forEach(b=>{if(b.isConnected)b.disabled=!canOutput();});refreshCurrentQA(finalMessage);}}
  }
  function renderCustom(){window.ApexLabelDesignerUI.render(studio,{prefs:()=>prefs,persist,selected:()=>selected,notify});}
  function renderQA(){
-  qaHost.innerHTML=`<div class="label-studio"><div class="ls-heading"><h1>QA Stickers</h1><p>A clean technician sticker with serial-number space and the date it was created.</p></div><div class="ls-grid"><section class="ls-panel"><h2>Create a QA sticker</h2><div class="ls-technician-row"><label class="field">Technician<select id="qaTechnician"><option value="">Choose a technician</option>${prefs.technicians.map(n=>`<option>${esc(n)}</option>`).join('')}</select></label><button type="button" id="qaDeleteTechnician" class="secondary" aria-label="Delete selected technician name" title="Delete selected technician name" disabled>Delete technician name</button></div><div class="ls-inline"><label class="field">Add technician<input id="qaNewTechnician" maxlength="60" placeholder="Technician name"></label><button type="button" class="secondary" id="qaAddTechnician">Add name</button></div><label class="field">Serial number (optional)<input id="qaSerial" maxlength="90" placeholder="Leave blank for handwriting"></label>${paper('qa')}<label class="field">Number of stickers<input id="qaCopies" type="number" min="1" max="100" value="1"></label><p class="section-note">The date is assigned when you press Create sticker. Reprinting that sticker keeps its original date.</p><div class="ls-actions"><button class="primary" type="button" id="qaCreate">Create sticker</button><button class="secondary" type="button" id="qaResetBlank">Reset to blank</button></div><p id="qaCreateStatus" class="ls-status" aria-live="polite"></p></section><section class="ls-panel"><div class="ls-preview-title">QA LABEL PREVIEW</div><div class="ls-preview-surface"><iframe id="qaPreview" title="QA sticker preview" sandbox="allow-scripts allow-same-origin"></iframe></div><p id="qaPreviewStatus" class="ls-status" role="status"></p><div class="ls-actions"><button type="button" class="secondary" id="qaPdf" disabled>Save sticker PDF</button><button type="button" class="primary" id="qaPrint" disabled>Print QA stickers</button></div>${help}</section></div></div>`;
+  qaHost.innerHTML=`<div class="label-studio"><div class="ls-heading"><h1>QA Stickers</h1><p>A clean technician sticker with serial-number space and the date it was created.</p></div><div class="ls-grid"><section class="ls-panel"><h2>Create a QA sticker</h2><div class="ls-technician-row"><label class="field">Technician<select id="qaTechnician"><option value="">Choose a technician</option>${prefs.technicians.map(n=>`<option>${esc(n)}</option>`).join('')}</select></label><button type="button" id="qaDeleteTechnician" class="secondary" aria-label="Delete selected technician name" title="Delete selected technician name" disabled>Delete technician name</button></div><div class="ls-inline"><label class="field">Add technician<input id="qaNewTechnician" maxlength="60" placeholder="Technician name"></label><button type="button" class="secondary" id="qaAddTechnician">Add name</button></div><label class="field">Serial number (optional)<input id="qaSerial" maxlength="90" placeholder="Leave blank for handwriting"></label>${paper('qa')}<label class="field">Number of stickers<input id="qaCopies" type="number" min="1" max="100" value="1"></label><p class="section-note">The date is assigned when you press Create sticker. Reprinting that sticker keeps its original date.</p><div class="ls-actions"><button class="primary" type="button" id="qaCreate">Create sticker</button><button class="secondary" type="button" id="qaResetBlank">Reset to blank</button></div><p id="qaCreateStatus" class="ls-status" aria-live="polite"></p></section><section class="ls-panel"><div class="ls-preview-title">QA LABEL PREVIEW</div><div class="ls-preview-surface"><iframe id="qaPreview" title="QA sticker preview" sandbox="allow-scripts allow-same-origin"></iframe></div><p id="qaPreviewStatus" class="ls-status" role="status"></p><div class="ls-actions"><button type="button" class="secondary" id="qaPdf" disabled>Save sticker PDF</button><button type="button" class="primary" id="qaPrint" disabled>Print QA stickers</button><button type="button" class="secondary" id="qaRecoverPrint">Recover printing</button></div>${help}</section></div></div>`;
   let snapshot=prefs.lastQa?{...prefs.lastQa}:null,valid=false,mutating=false;const buttons=[$('qaPdf'),$('qaPrint')],status=$('qaPreviewStatus'),frame=$('qaPreview');
   if(snapshot){$('qaTechnician').value=snapshot.technician;$('qaSerial').value=snapshot.serial;}
   function controls(disabled){for(const id of ['qaCreate','qaResetBlank','qaAddTechnician','qaDeleteTechnician','qaTechnician','qaNewTechnician','qaSerial','qaSize','qaDpi','qaCopies'])$(id).disabled=disabled;$('qaDeleteTechnician').disabled=disabled||!$('qaTechnician').value;}
@@ -78,6 +79,16 @@
   };
   $('qaResetBlank').onclick=async()=>{if(mutating||printing)return;mutating=true;controls(true);try{await persist({lastQa:null});snapshot=null;valid=false;$('qaTechnician').value='';$('qaNewTechnician').value='';$('qaSerial').value='';$('qaCopies').value='1';blank();$('qaCreateStatus').textContent='Label reset to blank. Saved technician names are still available.';}catch(e){$('qaCreateStatus').textContent=e.message;}finally{mutating=false;controls(false);updateQaOutputButtons();}};
   function print(mode){if(!valid){status.textContent='Create the sticker for the new serial number before printing.';return;}const copies=Number($('qaCopies').value);if(!Number.isInteger(copies)||copies<1||copies>100){status.textContent='Choose 1 to 100 stickers.';return;}return output({type:'qa',records:Array.from({length:copies},()=>({id:'QA'})),qa:snapshot,size:$('qaSize').value,dpi:Number($('qaDpi').value)},mode,buttons,status,()=>valid);}
+  $('qaRecoverPrint').onclick=async()=>{
+   if(mutating)return;
+   if(!api.recoverLabelOutput){status.textContent='Printer recovery is unavailable in this version.';return;}
+   const recovery=$('qaRecoverPrint');recovery.disabled=true;
+   try{
+    const r=await api.recoverLabelOutput();if(!r?.ok)throw Error(r?.error||'Unable to recover printing.');
+    ++outputGeneration;printing=false;refreshCurrentQA('Printing reset. Check the Windows print queue before retrying to avoid duplicate stickers.');
+   }catch(e){status.textContent=e.message;}
+   finally{if(recovery.isConnected)recovery.disabled=false;}
+  };
   $('qaPrint').onclick=()=>print('print');$('qaPdf').onclick=()=>print('pdf');window.ApexDeleteControls?.decorate(qaHost);draw();
  }
  const before=setPage;setPage=function(page,force){const ok=before(page,force);if(ok&&['labelStudio','qaStickers'].includes(page))load();return ok;};

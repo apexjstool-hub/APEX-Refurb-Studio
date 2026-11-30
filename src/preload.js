@@ -1,18 +1,23 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
+// Last-resort IPC watchdog: all label screens release their UI locks even if IPC never settles.
+function labelOutput(channel,input){
+ let timer;return Promise.race([ipcRenderer.invoke(channel,input),new Promise(resolve=>{timer=setTimeout(()=>resolve({ok:false,error:'Label output did not respond. Check the Windows print queue and close any printer dialog before retrying.'}),240000);})]).finally(()=>clearTimeout(timer));
+}
 contextBridge.exposeInMainWorld('apexInventory',Object.freeze({
  nativeWindowChrome:process.platform==='win32',
  windowTheme:theme=>ipcRenderer.invoke('inventory:windowTheme',theme),
  layoutPreference:layout=>ipcRenderer.invoke('inventory:layoutPreference',layout),
  onInventoryArrived:callback=>{if(typeof callback!=='function')return;const listener=(_event,value)=>callback(value);ipcRenderer.on('apex:inventory-arrived',listener);return()=>ipcRenderer.removeListener('apex:inventory-arrived',listener);},
- printAssetBatch:input=>ipcRenderer.invoke('inventory:printAssetBatch',input),
+ printAssetBatch:input=>labelOutput('inventory:printAssetBatch',input),
  microdreamReports:input=>ipcRenderer.invoke('inventory:microdreamReports',input),
  microdreamPreview:input=>ipcRenderer.invoke('inventory:microdreamPreview',input),
  printMicrodreamRequest:input=>ipcRenderer.invoke('inventory:printMicrodreamRequest',input),
  printAssignment:input=>ipcRenderer.invoke('inventory:printAssignment',input),
  labelStudioSettings:input=>ipcRenderer.invoke('inventory:labelStudioSettings',input),
- saveLabelPdf:input=>ipcRenderer.invoke('inventory:saveLabelPdf',input),
- printAssetLabel:input=>ipcRenderer.invoke('inventory:printAssetLabel',input),
+ saveLabelPdf:input=>labelOutput('inventory:saveLabelPdf',input),
+ printAssetLabel:input=>labelOutput('inventory:printAssetLabel',input),
+ recoverLabelOutput:()=>ipcRenderer.invoke('inventory:recoverLabelOutput'),
  updateStatus:()=>ipcRenderer.invoke('inventory:updateStatus'),
  updateCheck:()=>ipcRenderer.invoke('inventory:updateCheck'),
  updateDownload:()=>ipcRenderer.invoke('inventory:updateDownload'),
