@@ -337,8 +337,8 @@ function apply(state,assets,cmd,by='Administrator'){
  }
  if(type==='editQAStatusBatch'){
   const rawIds=Array.isArray(cmd.assetIds)?cmd.assetIds:[],assetIds=rawIds.map(x=>clip(x,80).toUpperCase());
-  const changes=cmd.changes,reason=clip(cmd.reason,200),expected=cmd.expected;
-  if(!assetIds.length||assetIds.length>150||new Set(assetIds).size!==assetIds.length||!reason||cmd.confirmed!==true||!changes||typeof changes!=='object'||Array.isArray(changes)||!Object.keys(changes).length)throw Error('Choose up to 150 unique assets, changes, and confirm with a reason.');
+  const changes=cmd.changes,reason=clip(cmd.reason,200)||'Status updated from Completed QA',expected=cmd.expected;
+  if(!assetIds.length||assetIds.length>150||new Set(assetIds).size!==assetIds.length||cmd.confirmed!==true||!changes||typeof changes!=='object'||Array.isArray(changes)||!Object.keys(changes).length)throw Error('Choose up to 150 unique assets, select changes and confirm the work.');
   if(Object.keys(changes).some(k=>!['repair','respray','qc','refurbishment'].includes(k))||Object.entries(changes).some(([k,v])=>k==='refurbishment'?!STATUSES.includes(v):!['completed','outstanding'].includes(v)))throw Error('Invalid status selection.');
   if(!Array.isArray(expected)||expected.length!==assetIds.length||new Set(expected.map(x=>x.id)).size!==assetIds.length)throw Error('Refresh the selected records.');
   for(const assetId of assetIds){
@@ -371,8 +371,8 @@ function apply(state,assets,cmd,by='Administrator'){
   const asset=assets.find(a=>a.id===id&&!a.deletedAt),existing=s.jobs[id];
   if(!asset)throw Error('Asset not found. Refresh the archive.');
   if(clip(cmd.expectedUpdatedAt,80)!==clip(existing?.updatedAt,80))throw Error('Refurbishment changed. Refresh and review again.');
-  const field=cmd.field,value=cmd.value,reason=clip(cmd.reason,200);
-  if(!['repair','respray','refurbishment','qc'].includes(field)||!reason||cmd.confirmed!==true)throw Error('Confirm the status change and enter a reason.');
+  const field=cmd.field,value=cmd.value,reason=clip(cmd.reason,200)||'Status updated from Completed QA';
+  if(!['repair','respray','refurbishment','qc'].includes(field)||cmd.confirmed!==true)throw Error('Confirm the status change.');
   if(field==='refurbishment'?!STATUSES.includes(value):!['completed','outstanding'].includes(value))throw Error('Choose a valid status.');
   if(!existing&&field!=='refurbishment')throw Error('Create the refurbishment record first.');
   const j=structuredClone(existing||{assetId:id,status:'Received',technician:'',priority:'Normal',notes:'',parts:[],qc:{},createdAt:stamp()});
