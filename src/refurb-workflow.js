@@ -335,6 +335,38 @@ function apply(state,assets,cmd,by='Administrator'){
   history(s,'Parts board changed',cmd.board==='ordered'?'Moved to Parts Ordered':'Moved to Parts Needed',id,by);
   return {ok:true,workflow:s};
  }
+ if(type==='editQAStatusBatch'){
+  const rawIds=Array.isArray(cmd.assetIds)?cmd.assetIds:[],assetIds=rawIds.map(x=>clip(x,80).toUpperCase());
+  const changes=cmd.changes,reason=clip(cmd.reason,200),expected=cmd.expected;
+  if(!assetIds.length||assetIds.length>150||new Set(assetIds).size!==assetIds.length||!reason||cmd.confirmed!==true||!changes||typeof changes!=='object'||Array.isArray(changes)||!Object.keys(changes).length)throw Error('Choose up to 150 unique assets, changes, and confirm with a reason.');
+  if(Object.keys(changes).some(k=>!['repair','respray','qc','refurbishment'].includes(k))||Object.entries(changes).some(([k,v])=>k==='refurbishment'?!STATUSES.includes(v):!['completed','outstanding'].includes(v)))throw Error('Invalid status selection.');
+  if(!Array.isArray(expected)||expected.length!==assetIds.length||new Set(expected.map(x=>x.id)).size!==assetIds.length)throw Error('Refresh the selected records.');
+  for(const assetId of assetIds){
+   if(!assets.some(a=>a.id===assetId&&!a.deletedAt))throw Error('Asset '+assetId+' no longer exists.');
+   const check=expected.find(x=>x.id===assetId);
+   if(!check||clip(check.updatedAt,80)!==clip(s.jobs[assetId]?.updatedAt,80))throw Error('Asset '+assetId+' changed. Refresh and review again.');
+  }
+  let next=structuredClone(s);
+  for(const assetId of assetIds){
+   if(!next.jobs[assetId]){
+    if(!changes.refurbishment)throw Error('Asset '+assetId+': create the refurbishment record first.');
+    const created=apply(next,assets,{type:'editQAStatus',assetId,field:'refurbishment',value:'Received',reason,confirmed:true,expectedUpdatedAt:''},by);
+    if(!created.ok)throw Error(assetId+': '+created.error);next=created.workflow;
+   }
+   for(const field of ['repair','respray','qc','refurbishment']){
+    const value=changes[field];if(!value)continue;
+    const j=next.jobs[assetId];
+    if((field==='repair'||field==='respray')&&!j.parts.some(p=>field==='repair'?isReplacement(p.name):isCosmetic(p.name))){
+     if(value==='completed')continue;
+     throw Error(assetId+': no recorded '+field+' requirements to reopen.');
+    }
+    const result=apply(next,assets,{type:'editQAStatus',assetId,field,value,reason,confirmed:true,expectedUpdatedAt:j.updatedAt||''},by);
+    if(!result.ok)throw Error(assetId+': '+result.error);
+    next=result.workflow;
+   }
+  }
+  return {ok:true,workflow:next,affected:assetIds.length};
+ }
  if(type==='editQAStatus'){
   const asset=assets.find(a=>a.id===id&&!a.deletedAt),existing=s.jobs[id];
   if(!asset)throw Error('Asset not found. Refresh the archive.');
