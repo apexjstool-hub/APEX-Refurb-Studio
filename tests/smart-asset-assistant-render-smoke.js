@@ -18,6 +18,7 @@ app.whenReady().then(async()=>{
  const old=new Date(Date.now()-20*86400000).toISOString();
  const fixtureWorkflow={jobs:{'DEMO-1':{assetId:'DEMO-1',status:'Awaiting Parts',createdAt:old,updatedAt:old,parts:[{id:'p1',name:'LCD',qty:1,received:0,fitted:0,createdAt:old}]},'DEMO-2':{assetId:'DEMO-2',status:'Quality Control',parts:[]}},orders:[],resprayPallets:[]};
  let activeAssetId='DEMO-1',dirty=false,selectedTab='',rollbackOpened=false;
+ const findAssetForDetails=id=>items.find(a=>a.id===id&&!a.deletedAt)||window.ApexCompletedQAArchive?.assets?.find(a=>a.id===id&&!a.deletedAt);
  const deviceName=a=>a.manufacturer+' '+a.model;
  window.apexInventory={workflow:async()=>({ok:true,workflow:fixtureWorkflow}),openAssistantRollback:async()=>{rollbackOpened=true;return {ok:true};}};
  const api=window.apexInventory;window.apexEnsureSettingsUnlocked=async()=>true;
