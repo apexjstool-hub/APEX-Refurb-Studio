@@ -10,7 +10,7 @@
  const levels={urgent:'Urgent',attention:'Attention',ready:'Ready to progress'};
  const tabLabels={overview:'Device information',parts:'Parts & repair',tests:'Hardware tests',refurb:'Refurb notes'};
  const active=()=>session.active()&&currentPage==='asset'&&!!activeAssetId;
- const asset=()=>active()?items.find(a=>a.id===activeAssetId&&!a.deletedAt):null;
+ const asset=()=>active()?findAssetForDetails(activeAssetId):null;
  const state=()=>window.ApexActionCentreView?.getAssetState(activeAssetId)||null;
  function setWidth(n,persist=false){width=Math.min(560,Math.max(320,Number(n)||380));root.style.setProperty('--sa-width',width+'px');$('saWidth').value=String(width);if(persist)try{localStorage.setItem(widthKey,String(width));}catch{}}
  function removeToggle(){const group=host.querySelector('.sa-heading-actions');if(group){const p=group.querySelector('#assetPrintLabel');if(p)group.before(p);group.remove();}else $('saToggle')?.remove();}

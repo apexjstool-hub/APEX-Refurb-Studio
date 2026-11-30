@@ -32,3 +32,6 @@
 #completedQAPage .qa-scanner.qa-simple-scan{grid-template-columns:minmax(260px,1fr) auto;max-width:800px}
 #completedQAPage .qa-simple-scan button{min-height:40px}
 @media(max-width:650px){#completedQAPage .qa-scanner.qa-simple-scan{grid-template-columns:1fr}}
+
+#completedQAPage .qa-asset-link{appearance:none;background:none;border:0;padding:0;color:var(--text);font:inherit;font-weight:700;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#completedQAPage .qa-asset-link:focus-visible{outline:2px solid currentColor;outline-offset:3px}

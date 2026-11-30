@@ -37,7 +37,7 @@ if(assetTab==='history'){$('assetAdvanced').classList.remove('hidden');$('assetA
 }
 // Unified, persisted asset trail. Keep record sources immutable and retain original timestamps.
 const savedHistory=new Map();
-function historyState(id){const asset=items.find(a=>a.id===id),key=id+':'+(asset?.createdAt||'');if(!savedHistory.has(key))savedHistory.set(key,{events:[],cursor:null,loaded:false,busy:false,error:''});return savedHistory.get(key);}
+function historyState(id){const asset=findAssetForDetails(id),key=id+':'+(asset?.createdAt||'');if(!savedHistory.has(key))savedHistory.set(key,{events:[],cursor:null,loaded:false,busy:false,error:''});return savedHistory.get(key);}
 async function loadSavedHistory(id,state,append=false){
  if(state.busy||!api.assetActivity)return;state.busy=true;state.error='';renderHistoryWorkspace();
  try{const result=await api.assetActivity({id,cursor:append?state.cursor:null,limit:100});if(!result.ok)throw Error(result.error||'Saved trail unavailable.');state.events=window.ApexAssetTimeline.merge(append?state.events:[],result.events||[]);state.cursor=result.nextCursor||null;}
@@ -62,7 +62,7 @@ function renderHistoryWorkspace(){
  activity.classList.add('v63-history-timeline');
  // Combine saved inventory history and the separate refurbishment audit for this asset.
  // Keep source records immutable and sort by their original timestamps.
- const asset=items.find(a=>a.id===activeAssetId),saved=historyState(activeAssetId);
+ const asset=findAssetForDetails(activeAssetId),saved=historyState(activeAssetId);
  if(host.dataset.historyAsset!==activeAssetId){host.dataset.historyAsset=activeAssetId;$('v63HistoryQuery').value='';$('v63HistoryFilter').value='all';}
  const inventory=Array.isArray(asset?.history)?asset.history:[];
  const workflow=Array.isArray(window.ApexWorkflowSnapshot?.audit)?window.ApexWorkflowSnapshot.audit.filter(e=>e.assetId===activeAssetId):[];

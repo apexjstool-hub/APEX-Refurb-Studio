@@ -123,7 +123,7 @@
  function openNew(page,id){
   if(page==='asset'){
    const code=String(id||'').trim().toUpperCase();
-   if(!code||!items.some(a=>a.id===code&&!a.deletedAt))return false;
+   if(!code||!findAssetForDetails(code))return false;
    id=code;
   }
   capture();

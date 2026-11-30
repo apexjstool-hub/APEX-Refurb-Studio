@@ -97,7 +97,7 @@ function openAssetPrintDialog(requestedAssetId){
  const assetId=typeof requestedAssetId==='string' ? requestedAssetId : activeAssetId;
  if(!assetId){notify('Save this asset before printing a label.');return;}
  if(dirty&&assetId===activeAssetId){notify('Save your unsaved changes before printing.');return;}
- const record=items.find(item=>item.id===assetId);
+ const record=findAssetForDetails(assetId);
  if(!record){notify('Asset not found. Refresh and try again.');return;}
  if(apexQuickBusy){notify('Finish or cancel the current label output first.');return;}
  apexQuickPreviewObserver?.disconnect();apexLabelData={...record};apexLabelChoice='assetDevice';apexLabelSize='2x1';apexQuickQA=null;

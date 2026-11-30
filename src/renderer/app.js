@@ -244,8 +244,13 @@ function renderRefurbishment(asset){
   ${resprays.length?`<div class="refurb-respray"><b>Respray required</b> · ${resprays.map(x=>html(x.name)).join(' · ')}</div>`:''}
   <div class="refurb-foot">Last received: ${html(shortDate(latest.receivedAt))} · RefurbFlow batch ${html((latest.batchId||'').slice(0,12))} · ${records.length} stored report${records.length===1?'':'s'}</div>`;
 }
+function findAssetForDetails(id){
+ const code=String(id||'').trim().toUpperCase();
+ if(!code)return undefined;
+ return items.find(a=>a.id===code&&!a.deletedAt)||window.ApexCompletedQAArchive?.assets?.find(a=>a.id===code&&!a.deletedAt);
+}
 function openAsset(id=''){
- const code=String(id||'').trim().toUpperCase();const stored=items.find(a=>a.id===code);
+ const code=String(id||'').trim().toUpperCase();const stored=findAssetForDetails(code);
  if(currentPage==='asset'&&dirty){apexConfirm('Open another asset without saving your changes?',{title:'Discard unsaved changes?',tone:'warning',confirmLabel:'Discard changes'}).then(ok=>{if(ok){dirty=false;openAsset(id);}});return;}
  activeAssetId=stored?.id||null;const a=stored||core.normalize({id:code,manufacturer:'',model:'',serial:'',productType:'Laptop',location:'Inspection',status:'Awaiting Processing',condition:'Not assessed'});
  if(!setPage('asset',true))return;
@@ -267,7 +272,7 @@ function openAsset(id=''){
  updateAssetOverview();
 }
 function readAsset(){const f=Object.fromEntries(new FormData($('assetEditor')));f.id=String(f.id||'').trim().toUpperCase();f.inspection={cosmetic:f.cosmetic,functional:f.functional,battery:f.battery};return f;}
-function updateAssetOverview(){if(currentPage!=='asset')return;const a=readAsset();const name=deviceName(a),suggested=core.assess(a.inspection),saved=items.find(item=>item.id===activeAssetId),assignedGrade=window.ApexDeviceSummary.grade(a,suggested),work=window.ApexDeviceSummary.process({...saved,...a,refurbishment:saved?.refurbishment},window.ApexWorkflowSnapshot);
+function updateAssetOverview(){if(currentPage!=='asset')return;const a=readAsset();const name=deviceName(a),suggested=core.assess(a.inspection),saved=findAssetForDetails(activeAssetId),assignedGrade=window.ApexDeviceSummary.grade(a,suggested),work=window.ApexDeviceSummary.process({...saved,...a,refurbishment:saved?.refurbishment},window.ApexWorkflowSnapshot);
  window.ApexGradeProjectionUI?.render({...saved,...a,refurbishment:saved?.refurbishment},window.ApexWorkflowSnapshot,{loading:!!activeAssetId&&!window.ApexWorkflowSnapshot});
  $('assetSummary').innerHTML=window.ApexDeviceSummary.card(a,work,assignedGrade,html,name);
  const printButton=$('assetPrintLabel');
