@@ -35,3 +35,5 @@
 
 #completedQAPage .qa-asset-link{appearance:none;background:none;border:0;padding:0;color:var(--text);font:inherit;font-weight:700;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 #completedQAPage .qa-asset-link:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+#completedQAPage button.qa-status{cursor:pointer;text-align:left;font:inherit}#completedQAPage button.qa-status:hover{filter:brightness(.94)}#completedQAPage button.qa-status:focus-visible{outline:2px solid currentColor;outline-offset:2px}

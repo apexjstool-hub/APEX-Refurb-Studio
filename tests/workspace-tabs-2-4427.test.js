@@ -15,7 +15,8 @@ function setup(){
  vm.runInContext(`
  let currentPage='inventory',activeAssetId=null,dirty=false;
  function setPage(page,force=false){if(currentPage==='asset'&&dirty&&!force)return false;dirty=false;currentPage=page;document.querySelector('main.main').scrollTop=0;return true;}
- function openAsset(id){activeAssetId=id;setPage('asset',true);document.getElementById('assetEditor').querySelectorAll()[0].value=items.find(a=>a.id===id)?.model||'';dirty=false;}
+ function findAssetForDetails(id){return items.find(a=>a.id===id&&!a.deletedAt)||window.ApexCompletedQAArchive?.assets?.find(a=>a.id===id&&!a.deletedAt);}
+ function openAsset(id){activeAssetId=id;setPage('asset',true);document.getElementById('assetEditor').querySelectorAll()[0].value=findAssetForDetails(id)?.model||'';dirty=false;}
  `,ctx);
  vm.runInContext(source,ctx);
  return {ctx,main,input,list,back,forward,newTab,listeners,eval:s=>vm.runInContext(s,ctx)};
@@ -79,3 +80,5 @@ test('Ctrl+click on asset explicitly opens new tab and suppresses normal click h
  assert.equal(t.keys().length,2);assert.equal(t.route().id,'83253');
  assert.equal(prevented,true);assert.equal(stopped,true);
 });
+
+test('Completed QA asset opens in a separate tab and archive remains separate',()=>{const h=setup(),t=h.ctx.ApexWorkspaceTabs;h.ctx.ApexCompletedQAArchive={assets:[{id:'QA1',model:'Archived Dell'}]};t.openNew('completedQA');const qa=t.active();assert.equal(t.openNew('asset','QA1'),true);assert.equal(t.route().id,'QA1');assert.equal(h.input.value,'Archived Dell');assert.equal(h.ctx.items.length,2);t.activate(qa);assert.equal(t.route().page,'completedQA');});

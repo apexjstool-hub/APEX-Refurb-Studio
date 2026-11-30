@@ -16,7 +16,7 @@
   const q=search.trim().toLowerCase(),group=palletFilter.toLowerCase();
   return model.manifest(archive().assets,workflow).filter(r=>(!group||r.pallet.toLowerCase()===group)&&(!q||[r.id,r.brand,r.model,r.serial,r.pallet,r.refurbStatus,r.partsStatus,r.sprayStatus].some(v=>String(v).toLowerCase().includes(q)))).sort((a,b)=>a.pallet.localeCompare(b.pallet,undefined,{numeric:true})||a.id.localeCompare(b.id,undefined,{numeric:true}));
  };
- const word=(value)=>'<span class="qa-status '+(/completed|not required/i.test(value)?'qa-done':/outstanding|not recorded|no refurbishment/i.test(value)?'qa-review':'')+'">'+esc(value)+'</span>';
+ const word=(value,id,field)=>'<button type="button" class="qa-status '+(/completed|not required/i.test(value)?'qa-done':/outstanding|not recorded|no refurbishment/i.test(value)?'qa-review':'')+'" data-qa-status="'+esc(field)+'" data-qa-id="'+esc(id)+'" title="Change '+esc(field)+' status">'+esc(value)+' ▾</button>';
  function render(){
   const stored=archive(),list=rows(),total=stored.assets.filter(a=>!a.deletedAt).length;
   const pallets=stored.pallets;
@@ -45,7 +45,7 @@
      <div class="qa-filters"><label>Search assets<input id="qaSearch" type="search" placeholder="Asset ID, model, serial, pallet…" value="${esc(search)}"></label>
        <label>QA pallet<select id="qaPalletFilter"><option value="">All QA pallets and direct QA assets</option>${pallets.map(p=>'<option value="'+esc(p.name)+'" '+(model.same(palletFilter,p.name)?'selected':'')+'>'+esc(p.name)+'</option>').join('')}</select></label></div>
      <div class="qa-table-scroll"><table class="asset-table qa-table"><thead><tr><th>Asset ID</th><th>Brand / model</th><th>Serial number</th><th>Pallet ID</th><th>Location ID</th><th>Repair</th><th>Respray</th><th>Refurbishment</th><th>QC</th><th>Action</th></tr></thead><tbody>
-       ${list.map(r=>'<tr><td><button type="button" class="qa-asset-link" data-qa-open="'+esc(r.id)+'" title="Open asset overview">'+esc(r.id)+'</button></td><td><button type="button" class="qa-asset-link" data-qa-open="'+esc(r.id)+'">'+esc(r.brand||'Not recorded')+'<small>'+esc(r.model||'Not recorded')+'</small></button></td><td>'+esc(r.serial||'—')+'</td><td>'+esc(r.pallet)+'</td><td>Completed QA</td><td>'+word(r.partsStatus)+'</td><td>'+word(r.sprayStatus)+'</td><td>'+word(r.refurbStatus)+'</td><td>'+word(r.qcStatus)+'</td><td><button type="button" class="secondary" data-qa-asset-label="'+esc(r.id)+'">Print asset label</button> <button type="button" class="secondary" data-qa-restore="'+esc(r.id)+'">Restore asset</button></td></tr>').join('')||'<tr><td colspan="10">No archived assets match this view.</td></tr>'}
+       ${list.map(r=>'<tr><td><button type="button" class="qa-asset-link" data-qa-open="'+esc(r.id)+'" title="Open asset overview">'+esc(r.id)+'</button></td><td><button type="button" class="qa-asset-link" data-qa-open="'+esc(r.id)+'">'+esc(r.brand||'Not recorded')+'<small>'+esc(r.model||'Not recorded')+'</small></button></td><td>'+esc(r.serial||'—')+'</td><td>'+esc(r.pallet)+'</td><td>Completed QA</td><td>'+word(r.partsStatus,r.id,'repair')+'</td><td>'+word(r.sprayStatus,r.id,'respray')+'</td><td>'+word(r.refurbStatus,r.id,'refurbishment')+'</td><td>'+word(r.qcStatus,r.id,'qc')+'</td><td><button type="button" class="secondary" data-qa-asset-label="'+esc(r.id)+'">Print asset label</button> <button type="button" class="secondary" data-qa-restore="'+esc(r.id)+'">Restore asset</button></td></tr>').join('')||'<tr><td colspan="10">No archived assets match this view.</td></tr>'}
      </tbody></table></div>
      ${pallets.length?'<div class="qa-pallet-actions"><h3>Archived pallets</h3>'+pallets.map(p=>'<div class="qa-pallet-row"><span><strong>'+esc(p.name)+'</strong> · Completed QA</span><button type="button" class="secondary" data-qa-restore-pallet="'+esc(p.name)+'">Restore whole pallet</button></div>').join('')+'</div>':''}
    </section>`;
@@ -55,6 +55,7 @@
   $('qaReconcile').onclick=reconcileExisting;
   $('qaPrint').onclick=printManifest;
   $('qaAssignForm').onsubmit=archiveAsset;
+  root.querySelectorAll('[data-qa-status]').forEach(b=>b.onclick=()=>editStatus(b.dataset.qaId,b.dataset.qaStatus));
   root.querySelectorAll('[data-qa-open]').forEach(b=>b.onclick=()=>{
    const id=b.dataset.qaOpen;
    if(!archive().assets.some(a=>!a.deletedAt&&model.same(a.id,id)))return notify('Asset is no longer in Completed QA. Refresh the archive.','warning');
@@ -64,6 +65,25 @@
   root.querySelectorAll('[data-qa-asset-label]').forEach(b=>b.onclick=()=>window.ApexAssetLabels?.openForAsset(b.dataset.qaAssetLabel));
   root.querySelectorAll('[data-qa-restore]').forEach(b=>b.onclick=()=>restoreAsset(b.dataset.qaRestore));
   root.querySelectorAll('[data-qa-restore-pallet]').forEach(b=>b.onclick=()=>restorePallet(b.dataset.qaRestorePallet));
+ }
+ async function editStatus(id,field){
+  if(busy||!archive().assets.some(a=>!a.deletedAt&&model.same(a.id,id)))return;
+  busy=true;
+  try{
+   const live=await api.workflow();if(!live?.ok)throw Error(live?.error||'Cannot read current status.');
+   const job=live.workflow?.jobs?.[id],stages=field==='refurbishment'?['Received','Inspected','Awaiting Parts','Ready for Repair','Repair In Progress','Quality Control','Completed','On Hold']:['outstanding','completed'];
+   showModal('Change '+field+' status','COMPLETED QA · '+id,'<form class="modal-body" id="qaStatusForm"><p>Changes update actual refurbishment records. The asset remains in Completed QA. Completing work confirms it was physically done; reopening repair/respray resets fitted progress for that section but retains receipt records. Reopening QC resets its four checks.</p><label class="field">New status<select name="status">'+stages.map(v=>'<option value="'+esc(v)+'" '+(v===job?.status?'selected':'')+'>'+esc(v==='outstanding'?'Outstanding / reopen':v==='completed'?'Completed':v)+'</option>').join('')+'</select></label><label class="field">Reason<textarea name="reason" required maxlength="200"></textarea></label><label><input type="checkbox" name="confirmed" required> I confirm this reflects the actual work and checks.</label><p id="qaStatusError" role="alert"></p><button type="submit" class="primary">Save status</button></form>');
+   $('qaStatusForm').onsubmit=async e=>{
+    e.preventDefault();if(busy)return;const form=e.currentTarget,data=new FormData(form),button=form.querySelector('button[type="submit"]');
+    busy=true;button.disabled=true;
+    try{
+     const result=await api.workflowAction({type:'editQAStatus',assetId:id,field,value:String(data.get('status')),reason:String(data.get('reason')),confirmed:data.get('confirmed')!==null,expectedUpdatedAt:job?.updatedAt||''});
+     if(!result?.ok)throw Error(result?.error||'Could not save status.');
+     workflow=result.workflow||live.workflow;closeModal();await refresh(true);await loadWorkflow();window.ApexOps?.load(true);if(active())render();notify('Updated '+field+' status for '+id);
+    }catch(err){const el=$('qaStatusError');if(el)el.textContent=err.message;else notify(err.message,'error');}
+    finally{busy=false;button.disabled=false;}
+   };
+  }catch(e){notify(e.message,'error');}finally{busy=false;}
  }
  function report(){
   const data=rows(),escape=esc;

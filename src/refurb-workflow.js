@@ -335,6 +335,42 @@ function apply(state,assets,cmd,by='Administrator'){
   history(s,'Parts board changed',cmd.board==='ordered'?'Moved to Parts Ordered':'Moved to Parts Needed',id,by);
   return {ok:true,workflow:s};
  }
+ if(type==='editQAStatus'){
+  const asset=assets.find(a=>a.id===id&&!a.deletedAt),existing=s.jobs[id];
+  if(!asset)throw Error('Asset not found. Refresh the archive.');
+  if(clip(cmd.expectedUpdatedAt,80)!==clip(existing?.updatedAt,80))throw Error('Refurbishment changed. Refresh and review again.');
+  const field=cmd.field,value=cmd.value,reason=clip(cmd.reason,200);
+  if(!['repair','respray','refurbishment','qc'].includes(field)||!reason||cmd.confirmed!==true)throw Error('Confirm the status change and enter a reason.');
+  if(field==='refurbishment'?!STATUSES.includes(value):!['completed','outstanding'].includes(value))throw Error('Choose a valid status.');
+  if(!existing&&field!=='refurbishment')throw Error('Create the refurbishment record first.');
+  const j=structuredClone(existing||{assetId:id,status:'Received',technician:'',priority:'Normal',notes:'',parts:[],qc:{},createdAt:stamp()});
+  j.qc=j.qc||{};
+  const required=j.parts.filter(p=>!isSmartKey(p.name));
+  const failed=Object.values(asset.diagnosticTests||{}).some(t=>String(t?.status||t).toLowerCase()==='fail');
+  const workDone=()=>required.every(p=>p.fitted>=p.qty);
+  const qcDone=()=>QC.every(k=>j.qc[k]===true);
+  if(field==='repair'||field==='respray'){
+   const group=required.filter(p=>field==='repair'?isReplacement(p.name):isCosmetic(p.name));
+   if(!group.length)throw Error('No recorded requirements for this section; Not required is derived from the actual requirements.');
+   for(const p of group){
+    if(!Number.isSafeInteger(p.qty)||p.qty<1||!Number.isSafeInteger(p.received)||p.received<0||p.received>p.qty||!Number.isSafeInteger(p.fitted)||p.fitted<0||p.fitted>p.received)throw Error('Invalid recorded quantities. Review requirements first.');
+    if(value==='completed'){p.received=p.qty;p.fitted=p.qty;}
+    else p.fitted=0;
+    p.lastProgressAt=stamp();p.lastProgressBy=clip(by,80);
+   }
+   if(value==='outstanding'){j.qc['Required parts fitted']=false;j.qc['Final clean & sign-off']=false;if(j.status==='Completed'||j.status==='Quality Control')j.status='Repair In Progress';}
+  }else if(field==='qc'){
+   if(value==='completed'&&(failed||!workDone()))throw Error('Finish outstanding work and retest and sync failed diagnostics before completing QC.');
+   for(const k of QC)j.qc[k]=value==='completed';
+   if(value==='outstanding'&&j.status==='Completed')j.status='Quality Control';
+  }else{
+   if(value==='Completed'&&(failed||!workDone()||!qcDone()))throw Error('Finish repair, respray and QC and retest failed diagnostics before completing refurbishment.');
+   j.status=value;
+  }
+  j.updatedAt=stamp();s.jobs={...s.jobs,[id]:j};s.audit=[...s.audit];
+  history(s,'Completed QA status corrected',field+' → '+value+' · '+reason+' · operator confirmed; purchase orders and synced diagnostics unchanged',id,by);
+  return {ok:true,workflow:s};
+ }
  if(type==='completeForQA'){
   // One expressly authorised final sign-off, rather than treating moving a
   // storage location as evidence that diagnostic tests passed. This action
