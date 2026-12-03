@@ -119,5 +119,5 @@ jobs:
           if ($LASTEXITCODE -eq 0) { throw 'Refusing to replace existing release' }
           $latest = gh release view --repo ${{ github.repository }} --json tagName --jq '.tagName'
           if ($LASTEXITCODE -ne 0 -or $latest -ne 'v4.4.70') { throw 'Latest stable changed; review before publishing' }
-          gh release create v4.4.71 @files --repo ${{ github.repository }} --target $env:GITHUB_SHA --latest --title 'APEX Management Studio 4.4.71 - Microdream Reference Locations' --notes 'Create a Microdream reference first, scan eligible respray assets into it, and generate the original editable paperwork before marking the reference dispatched.''
+          gh release create v4.4.71 @files --repo ${{ github.repository }} --target $env:GITHUB_SHA --latest --title 'APEX Management Studio 4.4.71 - Microdream Reference Locations' --notes 'Create a Microdream reference first, scan eligible respray assets into it, and generate the original editable paperwork before marking the reference dispatched.'
           if ($LASTEXITCODE -ne 0) { throw 'GitHub publication failed' }
