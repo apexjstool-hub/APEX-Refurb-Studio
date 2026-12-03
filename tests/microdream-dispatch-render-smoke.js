@@ -59,13 +59,15 @@ app.whenReady().then(async()=>{
    if(scan==='lt   Respray')locationSummary=find('#mdSimplePreview').textContent;
   }
   const preview=find('#mdSimplePreview').textContent;
-  const assetTable=[...find('.md-inventory-table tbody').rows].map(row=>[...row.cells].slice(0,4).map(cell=>cell.textContent));
+  const assetTable=[...find('.md-inventory-table tbody').rows].map(row=>[row.cells[0].textContent,row.cells[1].textContent,row.cells[2].querySelector('.md-pallet-cell > span').textContent]);
+  const headers=[...find('.md-inventory-table thead tr').cells].map(cell=>cell.textContent);
+  const removeLabels=[...find('.md-inventory-table tbody').querySelectorAll('[data-md-action="remove"]')].map(el=>el.getAttribute('aria-label'));
   click('paper');await wait();
   const count=find('#mdOverviewCount').textContent;
   const active=find('#mdSimpleReferences').textContent;
   const reference=find('#mdActiveReference').textContent;
   click('history');const history=find('#mdSimpleReferences').textContent;
-  return {themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable};
+  return {themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
  assert.match(results.locationSummary,/1 added · 1 already included · 1 skipped/);
@@ -73,8 +75,9 @@ app.whenReady().then(async()=>{
  assert.deepEqual(results.sent.map(c=>c.assetIds),[[],['A'],['A','C'],['A','C','D']]);
  assert(results.sent.every(c=>c.type==='saveResprayAssignment'&&c.referenceWorkspace));
  assert.equal(results.reference,'MD-123');
- assert.deepEqual(results.assetTable,[['A','Latitude','Core i5 · 16 GB · 512 GB SSD','IR-551'],
-  ['C','Latitude','Core i5 · 16 GB · 512 GB SSD','IR-552'],['D','Latitude','Core i5 · 16 GB · 512 GB SSD','IR-553']]);
+ assert.deepEqual(results.headers,['Asset ID','Model','Original pallet']);
+ assert.deepEqual(results.assetTable,[['A','Latitude','IR-551'],['C','Latitude','IR-552'],['D','Latitude','IR-553']]);
+ assert.deepEqual(results.removeLabels,['Remove asset A from this reference','Remove asset C from this reference','Remove asset D from this reference']);
  assert.equal(results.count,'2 active references · 4 devices');
  assert.match(results.active,/PARTIAL/);
  assert.doesNotMatch(results.active,/RETURNED/);

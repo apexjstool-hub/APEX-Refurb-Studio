@@ -132,5 +132,16 @@
 #mdDispatchDraft{margin-top:14px;padding:0 12px 12px;border:1px solid var(--line);border-radius:8px}
 .pl-md-count-caption{display:block;margin-top:4px;color:var(--muted);white-space:nowrap}
 
-.md-inventory-table td:first-child,.md-inventory-table td:nth-child(4),.md-inventory-table td:last-child{white-space:nowrap}
+#mdDispatchDraft{padding:0 16px 14px}
+.md-reference-header{margin:12px 0}
+.md-reference-header h3{margin:0}
+.md-scan-result,.md-reference-count{margin:8px 0;color:var(--muted)}
+.md-inventory-frame{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.md-inventory-frame .md-inventory-table{width:100%;min-width:0;table-layout:fixed}
+.md-inventory-frame .md-inventory-table th,.md-inventory-frame .md-inventory-table td{padding:8px 12px;white-space:normal;overflow-wrap:anywhere}
+.md-inventory-table th:first-child{width:22%}
+.md-inventory-table th:last-child{width:32%}
 .md-inventory-table .asset-link{padding:0}
+.md-inventory-table .md-pallet-cell{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.md-inventory-table .md-remove-asset{flex:0 0 28px;width:28px;height:28px;min-height:0;padding:0;line-height:1;font-size:18px;color:var(--muted)}
+.md-reference-actions{border-top:1px solid var(--line);padding-top:12px}

@@ -46,13 +46,11 @@
   const asset=id=>assets.find(a=>a.id===id);
   function assetTable(rows,editable=false){
    if(!rows.length)return '<p class="md-reference-empty">Scan to add devices to this reference.</p>';
-   return '<div class="pl-scroll"><table class="asset-table md-inventory-table"><thead><tr><th>Asset ID</th><th>Model</th><th>Specs</th><th>Pallet</th>'+(editable?'<th>Actions</th>':'')+'</tr></thead><tbody>'+
+   return '<div class="md-inventory-frame"><table class="asset-table md-inventory-table"><thead><tr><th scope="col">Asset ID</th><th scope="col">Model</th><th scope="col">Original pallet</th></tr></thead><tbody>'+
     rows.map(({id,model,pallet,inventory})=>{
-     const memory=[inventory?.ram,inventory?.ramType].filter(Boolean).join(' ');
-     const specs=[inventory?.processor,memory,inventory?.storage,inventory?.gpu].filter(Boolean).join(' · ');
+     const remove=editable?'<button type="button" class="secondary md-remove-asset" data-md-action="remove" data-id="'+esc(id)+'" title="Remove from reference" aria-label="Remove asset '+esc(id)+' from this reference"><span aria-hidden="true">×</span></button>':'';
      return '<tr><td>'+(inventory?'<button type="button" class="asset-link" data-md-action="open-asset" data-id="'+esc(id)+'">'+esc(id)+'</button>':esc(id))+
-      '</td><td>'+esc(model||'—')+'</td><td>'+esc(specs||'—')+'</td><td>'+esc(pallet||'Unassigned')+'</td>'+
-      (editable?'<td><button type="button" class="secondary" data-md-action="remove" data-id="'+esc(id)+'" aria-label="Remove asset '+esc(id)+' from this reference">Remove</button></td>':'')+'</tr>';
+      '</td><td>'+esc(model||'—')+'</td><td><div class="md-pallet-cell"><span>'+esc(pallet||'Unassigned')+'</span>'+remove+'</div></td></tr>';
     }).join('')+'</tbody></table></div>';
   }
   function draw(){
@@ -66,8 +64,8 @@
    });
    const pallets=new Set(rows.map(row=>row.pallet).filter(Boolean)).size;
    const label=(count,noun)=>count+' '+noun+(count===1?'':'s');
-   find('#mdSimplePreview').innerHTML=(scanNote?'<p role="status">'+esc(scanNote)+'</p>':'')+
-    '<p>'+label(rows.length,'asset')+' · '+label(pallets,'source pallet')+'</p>'+assetTable(rows,true)+
+   find('#mdSimplePreview').innerHTML=(scanNote?'<p class="md-scan-result" role="status">'+esc(scanNote)+'</p>':'')+
+    '<p class="md-reference-count">'+label(rows.length,'asset')+' · '+label(pallets,'source pallet')+'</p>'+assetTable(rows,true)+
     (rows.length?'<div class="md-reference-actions">'+button('Generate editable paperwork','paper','primary')+' '+button('Mark as dispatched','review')+'</div>':'');
   }
   async function saveReference(name,assetIds,existing){
