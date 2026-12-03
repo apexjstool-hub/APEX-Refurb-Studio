@@ -45,7 +45,7 @@
       names.forEach(name => {
         const element = fieldGrid.querySelector(`[name="${name}"]`);
         if (element) {
-          const field = element.closest('label');
+          const field = element.closest('.asset-pallet-fields') || element.closest('label');
           if (field) fields.appendChild(field);
         }
       });

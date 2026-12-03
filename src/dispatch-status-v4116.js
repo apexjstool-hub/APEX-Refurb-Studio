@@ -29,6 +29,16 @@
    !qcDone?'Ready for QC':actualComplete?'Completed':'QC passed — confirm job completion';
   return {assetId:job.assetId,parts:partsState,respray:resprayState,partsDone,resprayDone,qcDone,readyForQc:partsDone&&resprayDone,completed:actualComplete,overall:actualComplete?'Completed':next};
  }
+ function palletLocation(asset,workflow){
+  const location=asset?.location||'Unassigned';
+  if(String(location).trim().toLowerCase()!=='microdream'||!asset?.id)return location;
+  const code=String(asset.id).trim().toUpperCase();
+  const dispatch=(workflow?.resprayPallets||[]).find(record=>
+   ['Dispatched','Partially returned'].includes(record.status)&&
+   (record.manifest||[]).some(entry=>String(entry.assetId).trim().toUpperCase()===code&&!entry.returnedAt));
+  const palletName=String(dispatch?.palletName||'');
+  return dispatch?.reference||(/^REF:/i.test(palletName)?palletName.slice(4):'')||location;
+ }
  function shipments(workflow){
   return (Array.isArray(workflow?.resprayPallets)?workflow.resprayPallets:[]).map(s=>({
    id:String(s.id||''),name:String(s.palletName||''),status:String(s.status||''),
@@ -38,5 +48,5 @@
    count:Array.isArray(s.manifest)?s.manifest.length:0
   })).sort((a,b)=>String(b.dispatchedAt).localeCompare(String(a.dispatchedAt)));
  }
- return Object.freeze({cosmetic,status,shipments});
+ return Object.freeze({cosmetic,status,shipments,palletLocation});
 });

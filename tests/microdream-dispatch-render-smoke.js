@@ -137,6 +137,36 @@ app.whenReady().then(async()=>{
  assert.deepEqual(move,{selected:['IR-551 ×','IR-552 ×'],disabledBeforeDestination:true,label:'Move 1 pallet',overview:['2','4'],overviewAligned:true,
   request:{names:['IR-551'],location:'Receiving',expected:[{name:'IR-551',location:'Workshop'}]}});
 
+ const appSource=fs.readFileSync(path.join(root,'app.js'),'utf8');
+ const locationUpdater=appSource.slice(appSource.indexOf('function updateAssetPalletLocation(){'),appSource.indexOf('function updateAssetOverview(){'));
+ await window.webContents.executeJavaScript(fs.readFileSync(path.join(root,'../dispatch-status-v4116.js'),'utf8'));
+ const workflowListener=appSource.split('\n').find(line=>line.startsWith("window.addEventListener('apex:workflow-updated'"));
+ await window.webContents.executeJavaScript(locationUpdater+'\nwindow.updateAssetOverview=updateAssetPalletLocation;\n'+workflowListener);
+ const overviewField=await window.webContents.executeJavaScript(`(()=>{
+  const original=document.querySelector('.asset-pallet-fields');
+  const source=original.querySelector('#editPalletLocation');
+  const layout=document.createElement('section');layout.id='assetPage';
+  const form=document.createElement('form');form.className='flat-fields';
+  const pair=original.cloneNode(true),field=pair.querySelector('#editPalletLocation');
+  form.append(pair);layout.append(form);document.body.append(layout);
+  window.currentPage='asset';window.activeAssetId='A';
+  const asset={id:'A',pallet:'IR-551',location:'Microdream'};
+  window.findAssetForDetails=()=>asset;
+  window.$=id=>id==='editPalletLocation'?field:document.getElementById(id);
+  window.ApexWorkflowSnapshot={resprayPallets:[{reference:'MD100241187-7',status:'Dispatched',manifest:[{assetId:'A'}]}]};
+  const themes=[];
+  for(const theme of ['light','dark']){
+   document.documentElement.dataset.theme=theme;
+   window.dispatchEvent(new Event('apex:workflow-updated'));
+   const oldBox=pair.querySelector('#editPallet'),pallet=oldBox.getBoundingClientRect(),location=field.getBoundingClientRect();
+   themes.push({value:field.value,aligned:location.height>0&&location.top>=pallet.bottom&&Math.abs(location.left-pallet.left)<1});
+  }
+  asset.location='Receiving';
+  window.ApexWorkflowSnapshot.resprayPallets[0].manifest[0].returnedAt='2026-12-03';
+  window.dispatchEvent(new Event('apex:workflow-updated'));
+  return {themes,returned:field.value,readOnly:source.readOnly,submitted:new FormData(form).has('palletLocation')};
+ })()`);
+ assert.deepEqual(overviewField,{themes:[{value:'MD100241187-7',aligned:true},{value:'MD100241187-7',aligned:true}],returned:'Receiving',readOnly:true,submitted:false});
  console.log('Microdream dispatch renderer passed in light and dark themes.');
  finish(0);
 }).catch(error=>finish(1,error));
