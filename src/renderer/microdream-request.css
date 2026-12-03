@@ -130,7 +130,8 @@
 .md-reference-status{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap}
 .md-reference-empty{color:var(--muted);margin:12px 0}
 #mdDispatchDraft{margin-top:14px;padding:0 12px 12px;border:1px solid var(--line);border-radius:8px}
-.pl-md-count-caption{display:block;margin-top:4px;color:var(--muted);white-space:nowrap}
+.pl-md-count{display:inline-flex;align-items:center;vertical-align:middle;gap:8px}
+.pl-md-count-caption{color:var(--muted);white-space:nowrap}
 
 #mdDispatchDraft{padding:0 16px 14px}
 .md-reference-header{margin:12px 0}

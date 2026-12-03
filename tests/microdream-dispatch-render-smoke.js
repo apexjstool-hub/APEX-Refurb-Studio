@@ -105,7 +105,9 @@ app.whenReady().then(async()=>{
   ApexPalletLocations.move();
   const search=$('plMoveSearch'),save=$('plSaveMove'),form=$('plMoveForm');
   await new Promise(r=>setTimeout(r,50));
-  const overview=[...document.querySelectorAll('[data-md-overview-references],[data-md-overview-devices]')].map(el=>el.textContent);
+  const badges=[...document.querySelectorAll('[data-md-overview-references],[data-md-overview-devices]')];
+  const overview=badges.map(el=>el.textContent);
+  const overviewAligned=Math.abs(badges[0].getBoundingClientRect().top-badges[1].getBoundingClientRect().top)<=1;
   for(const scan of ['APEX PALLET IR-551','IR-551','IR-552']){
    search.value=scan;search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true}));
   }
@@ -115,9 +117,9 @@ app.whenReady().then(async()=>{
   form.elements.location.value='Receiving';form.elements.location.dispatchEvent(new Event('change'));
   const label=save.textContent;
   form.dispatchEvent(new Event('submit',{cancelable:true}));await new Promise(r=>setTimeout(r,50));
-  return {selected,disabledBeforeDestination,label,overview,request:window.moveRequest};
+  return {selected,disabledBeforeDestination,label,overview,overviewAligned,request:window.moveRequest};
  })()`);
- assert.deepEqual(move,{selected:['IR-551 ×','IR-552 ×'],disabledBeforeDestination:true,label:'Move 1 pallet',overview:['2','4'],
+ assert.deepEqual(move,{selected:['IR-551 ×','IR-552 ×'],disabledBeforeDestination:true,label:'Move 1 pallet',overview:['2','4'],overviewAligned:true,
   request:{names:['IR-551'],location:'Receiving',expected:[{name:'IR-551',location:'Workshop'}]}});
 
  console.log('Microdream dispatch renderer passed in light and dark themes.');
