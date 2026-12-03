@@ -23,8 +23,8 @@ app.whenReady().then(async()=>{
   const wait=()=>new Promise(resolve=>setTimeout(resolve,100));
   const asset=(id,pallet)=>({id,pallet,manufacturer:'Dell',model:'Latitude',serial:'DEMO-'+id});
   const part=(name)=>({id:name,name,qty:1,fitted:0});
-  const items=[asset('A','IR-551'),asset('B','IR-551'),asset('C','IR-552')];
-  const jobs={A:{parts:[part('Respray')]},B:{parts:[part('Respray'),part('Battery')]},C:{parts:[part('Respray')]}};
+  const items=[{...asset('A','IR-551'),location:'LT RESPRAY'},{...asset('B','IR-551'),location:'LT Respray'},{...asset('C','IR-552'),location:'LT Respray'},asset('D','IR-553')];
+  const jobs={A:{parts:[part('Respray')]},B:{parts:[part('Respray'),part('Battery')]},C:{parts:[part('Respray')]},D:{parts:[part('Respray')]}};
   const sent=[];
   const workflow={jobs,resprayAssignments:[],resprayPallets:[]};
   window.api={list:async()=>({ok:true,items}),workflow:async()=>({ok:true,workflow}),workflowAction:async command=>{
@@ -50,16 +50,19 @@ app.whenReady().then(async()=>{
   click('new');
   const ref=modal.querySelector('#mdSimpleReference');ref.value='MD-123';
   modal.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));await wait();
-  for(const scan of ['IR-551','IR-551','APEX ASSET C']){
+  let locationSummary;
+  for(const scan of ['IR-551','IR-551','lt   Respray','LOCATION:LT Respray','APEX ASSET D']){
    find('#mdSimpleScan').value=scan;find('form').dispatchEvent(new Event('submit',{cancelable:true}));await wait();
+   if(scan==='lt   Respray')locationSummary=find('#mdSimplePreview').textContent;
   }
   const preview=find('#mdSimplePreview').textContent;
   click('paper');await wait();
-  return {themes,preview,sent,paperwork,reference:find('#mdActiveReference').textContent};
+  return {themes,preview,sent,paperwork,locationSummary,reference:find('#mdActiveReference').textContent};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
- assert.match(results.preview,/2 assets · 2 source pallets/);
- assert.deepEqual(results.sent.map(c=>c.assetIds),[[],['A'],['A','C']]);
+ assert.match(results.locationSummary,/1 added · 1 already included · 1 skipped/);
+ assert.match(results.preview,/3 assets · 3 source pallets/);
+ assert.deepEqual(results.sent.map(c=>c.assetIds),[[],['A'],['A','C'],['A','C','D']]);
  assert(results.sent.every(c=>c.type==='saveResprayAssignment'&&c.referenceWorkspace));
  assert.equal(results.reference,'MD-123');
  assert.deepEqual(results.paperwork,['MD-123']);

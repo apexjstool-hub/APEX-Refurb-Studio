@@ -9,7 +9,7 @@
   if(!detail||detail.querySelector('#mdSimpleCentre'))return;
   const wrap=document.createElement('section');wrap.id='mdSimpleCentre';wrap.className='md-simple-centre';
   wrap.innerHTML='<div class="md-simple-head"><h2>Microdream Dispatch Manager</h2><div>'+button('New reference','new','primary')+' '+button('Refresh','refresh')+'</div></div>'+
-   '<p id="mdSimpleMessage" role="status"></p><section id="mdDispatchDraft" hidden><header class="md-reference-header"><h3 id="mdActiveReference"></h3>'+button('Close reference','leave')+'</header><form class="md-simple-scan"><label>Pallet number or Asset ID<input autocomplete="off" id="mdSimpleScan" placeholder="Scan IR-560 or enter an Asset ID"></label><button class="primary">Add scan</button></form><div id="mdSimplePreview"></div></section>'+
+   '<p id="mdSimpleMessage" role="status"></p><section id="mdDispatchDraft" hidden><header class="md-reference-header"><h3 id="mdActiveReference"></h3>'+button('Close reference','leave')+'</header><form class="md-simple-scan"><label>Pallet number, Asset ID or location<input autocomplete="off" id="mdSimpleScan" placeholder="Scan a pallet, asset or LT Respray"></label><button class="primary">Add scan</button></form><div id="mdSimplePreview"></div></section>'+
    '<h3>Microdream references</h3><div id="mdSimpleReferences"></div>';
   const table=detail.querySelector('.pl-location-table-scroll,.pl-location-empty');
   if(table){
@@ -51,11 +51,24 @@
    if(!r||busy)return;
    const input=find('#mdSimpleScan'),raw=input.value.trim();
    if(!raw)return;
-   const code=raw.replace(/^APEX[- :]*(?:PALLET|ASSET)[- :]+/i,'').trim();
-   const pallet=assets.filter(a=>same(a.pallet,code));
-   const single=assets.find(a=>same(a.id,code));
-   const matched=/^APEX[- :]*PALLET[- :]+/i.test(raw)?pallet:pallet.length&&!/^APEX[- :]*ASSET[- :]+/i.test(raw)?pallet:single?[single]:[];
-   if(!matched.length){status('No pallet or Asset ID matches '+raw+'.');return;}
+   const prefix=raw.match(/^(?:APEX[- :]+)?(PALLET|ASSET|LOCATION|LOC)[- :]+/i);
+   const kind=prefix?.[1].toUpperCase(),code=raw.slice(prefix?.[0].length||0).trim();
+   const inventory=assets.filter(a=>!a.deletedAt);
+   const pallet=inventory.filter(a=>same(a.pallet,code));
+   const single=inventory.find(a=>same(a.id,code));
+   const locationCode=code.replace(/\s+/g,' ');
+   const fromLocation=inventory.filter(a=>a.location&&same(a.location.trim().replace(/\s+/g,' '),locationCode));
+   const locationScan=kind==='LOCATION'||kind==='LOC';
+   let matched;
+   if(locationScan)matched=fromLocation;
+   else if(kind==='PALLET')matched=pallet;
+   else if(kind==='ASSET')matched=single?[single]:[];
+   else matched=pallet.length?pallet:single?[single]:fromLocation;
+   if(!matched.length){
+    const knownLocation=locations.some(name=>same(name.trim().replace(/\s+/g,' '),locationCode));
+    status((locationScan||!kind)&&knownLocation?'No assets at '+code+'.':'No pallet, Asset ID or location matches '+raw+'.');
+    return;
+   }
    const skipped=new Map(),eligible=[];
    for(const a of matched){
     const why=excluded(state,a,r.id);
