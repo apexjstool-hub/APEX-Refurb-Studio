@@ -93,6 +93,7 @@ app.whenReady().then(async()=>{
  const move=await window.webContents.executeJavaScript(`(async()=>{
   ApexPalletLocations.move();
   const search=$('plMoveSearch'),save=$('plSaveMove'),form=$('plMoveForm');
+  await new Promise(r=>setTimeout(r,50));
   const overview=[...document.querySelectorAll('[data-md-overview-references],[data-md-overview-devices]')].map(el=>el.textContent);
   for(const scan of ['APEX PALLET IR-551','IR-551','IR-552']){
    search.value=scan;search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true}));
