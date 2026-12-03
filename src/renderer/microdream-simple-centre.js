@@ -51,7 +51,7 @@
    if(!r||busy)return;
    const input=find('#mdSimpleScan'),raw=input.value.trim();
    if(!raw)return;
-   const prefix=raw.match(/^(?:APEX[- :]+)?(PALLET|ASSET|LOCATION|LOC)[- :]+/i);
+   const prefix=raw.match(/^APEX[- :]+(PALLET|ASSET|LOCATION|LOC)[- :]+/i)||raw.match(/^(PALLET|ASSET|LOCATION|LOC):\s*/i);
    const kind=prefix?.[1].toUpperCase(),code=raw.slice(prefix?.[0].length||0).trim();
    const inventory=assets.filter(a=>!a.deletedAt);
    const pallet=inventory.filter(a=>same(a.pallet,code));
