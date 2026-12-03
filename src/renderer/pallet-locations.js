@@ -34,7 +34,7 @@
   const devicesAt=name=>at(name).reduce((total,p)=>total+devicesFor(p),0);
   const totalDevices=pallets().reduce((total,p)=>total+devicesFor(p),0);
   const summary='<div class="pl-overview" aria-label="Pallet storage overview">'+[['Storage locations',locations.length],['Total pallets',pallets().length],['Pallets located',located],['Devices on pallets',totalDevices]].map(([label,value])=>'<div class="pl-metric"><span>'+html(label)+'</span><strong>'+value+'</strong></div>').join('')+'</div>';
-  host.innerHTML=`${summary}${ready()?'':'<div class="pl-notice" role="status">Pallet storage is not enabled on this connection yet. Update the shared hub, or apply the pallet-locations cloud migration.</div>'}<div class="section-panel pl-list"><div class="pl-list-heading management-toolbar"><div class="management-toolbar-title"><h3>Pallet locations</h3><span class="management-total">${names().length} ${names().length===1?'location':'locations'}</span></div><label class="pl-search-label"><span class="sr-only">Search locations</span><input type="search" id="plSearch" aria-label="Search pallet locations" placeholder="Search locations…" value="${html(query)}"></label><span class="pl-search-count" id="plResultCount" aria-live="polite"></span><button type="button" class="primary" id="plAddLocation" ${!ready()?'disabled':''}>＋ Add pallet location</button><button type="button" class="secondary" id="plMove" ${!ready()||!pallets().length?'disabled':''}>Move pallets</button></div><div class="pl-scroll"><table class="asset-table"><thead><tr><th>Location name</th><th>Pallets</th><th>Devices</th><th class="storage-actions-heading">Actions</th></tr></thead><tbody>${locations.map(n=>`<tr data-pl-location="${html(n)}"><td><strong>${html(n)}</strong></td><td><span class="pl-count">${at(n).length}</span></td><td><span class="pl-device-count">${devicesAt(n)}</span></td><td class="storage-actions-cell"><div class="storage-row-actions"><button type="button" class="secondary" data-pl-view="${html(n)}">View pallets</button> <button type="button" class="secondary" data-pl-assign="${html(n)}" ${!ready()||!pallets().length?'disabled':''}>Move pallets here</button> <button type="button" class="secondary pl-delete-location" data-pl-delete="${html(n)}" ${!ready()||at(n).length?'disabled':''} title="${at(n).length?'Move the pallets out before deleting this location.':'Delete this empty pallet location'}">Delete location</button></div></td></tr>`).join('')||'<tr class="pl-no-locations"><td colspan="4" class="pl-empty">No pallet locations created yet. Use Add pallet location to get started.</td></tr>'}<tr data-pl-location="Unassigned pallets"><td>Unassigned pallets</td><td><span class="pl-count">${at('').length}</span></td><td><span class="pl-device-count">${devicesAt('')}</span></td><td class="storage-actions-cell"><div class="storage-row-actions"><button type="button" class="secondary" data-pl-view="">View pallets</button></div></td></tr></tbody></table><p id="plSearchEmpty" class="pl-empty pl-search-empty" hidden>No locations match this search.</p></div></div>`;
+  host.innerHTML=`${summary}${ready()?'':'<div class="pl-notice" role="status">Pallet storage is not enabled on this connection yet. Update the shared hub, or apply the pallet-locations cloud migration.</div>'}<div class="section-panel pl-list"><div class="pl-list-heading management-toolbar"><div class="management-toolbar-title"><h3>Pallet locations</h3><span class="management-total">${names().length} ${names().length===1?'location':'locations'}</span></div><label class="pl-search-label"><span class="sr-only">Search locations</span><input type="search" id="plSearch" aria-label="Search pallet locations" placeholder="Search locations…" value="${html(query)}"></label><span class="pl-search-count" id="plResultCount" aria-live="polite"></span><button type="button" class="primary" id="plAddLocation" ${!ready()?'disabled':''}>＋ Add pallet location</button><button type="button" class="secondary" id="plMove" ${!ready()||!pallets().length?'disabled':''}>Move pallets</button></div><div class="pl-scroll"><table class="asset-table"><thead><tr><th>Location name</th><th>Pallets</th><th>Devices</th><th class="storage-actions-heading">Actions</th></tr></thead><tbody>${locations.map(n=>`<tr data-pl-location="${html(n)}"><td><strong>${html(n)}</strong></td><td><span class="pl-count">${at(n).length}</span></td><td><span class="pl-device-count">${devicesAt(n)}</span></td><td class="storage-actions-cell"><div class="storage-row-actions"><button type="button" class="secondary" data-pl-view="${html(n)}">${microdream(n)?'Open dispatch':'View pallets'}</button> ${microdream(n)?'':`<button type="button" class="secondary" data-pl-assign="${html(n)}" ${!ready()||!pallets().length?'disabled':''}>Move pallets here</button>`} <button type="button" class="secondary pl-delete-location" data-pl-delete="${html(n)}" ${!ready()||at(n).length?'disabled':''} title="${at(n).length?'Move the pallets out before deleting this location.':'Delete this empty pallet location'}">Delete location</button></div></td></tr>`).join('')||'<tr class="pl-no-locations"><td colspan="4" class="pl-empty">No pallet locations created yet. Use Add pallet location to get started.</td></tr>'}<tr data-pl-location="Unassigned pallets"><td>Unassigned pallets</td><td><span class="pl-count">${at('').length}</span></td><td><span class="pl-device-count">${devicesAt('')}</span></td><td class="storage-actions-cell"><div class="storage-row-actions"><button type="button" class="secondary" data-pl-view="">View pallets</button></div></td></tr></tbody></table><p id="plSearchEmpty" class="pl-empty pl-search-empty" hidden>No locations match this search.</p></div></div>`;
   const applySearch=()=>{
    const q=query.trim().toLocaleLowerCase();
    let shown=0;
@@ -136,27 +136,56 @@
   }
   if(currentPage==='palletLocationDetail')$('breadSub').textContent=viewed||'Unassigned pallets';
  }
- function move(initial=[],target=''){
+ function move(initial=[],target=null){
   if(!ready()){notify('Enable pallet locations on your shared connection first.');return;}
   const list=pallets().map(p=>({...p}));
   if(!list.length){notify('Create a pallet first.');return;}
-  showModal('Move pallets','INVENTORY / PALLET LOCATIONS',`<form id="plMoveForm" class="modal-body"><p>Move whole pallets. Their devices remain assigned, and the pallets stay visible in the Pallets register.</p><label class="field">Destination<select name="location"><option value="">Unassigned</option>${names().map(n=>`<option value="${html(n)}" ${same(n,target)?'selected':''}>${html(n)}</option>`).join('')}</select></label><label class="pl-move-search">Find pallets to move<input id="plMoveSearch" type="search" autocomplete="off" placeholder="Search name, description or current location…"></label><div class="pl-select-heading"><label><input type="checkbox" id="plSelectAll"> Select all visible pallets</label><span id="plSelectionCount" aria-live="polite"></span></div><div class="pl-pick-list">${list.map(p=>`<label data-pl-choice="${html(p.name)}" data-pl-description="${html(p.label||'')}" data-pl-current="${html(p.storageLocation||'Unassigned')}"><input type="checkbox" name="pallet" value="${html(p.name)}" ${initial.some(n=>same(n,p.name))?'checked':''}><span><strong>${html(p.name)}</strong><small>${html(p.label||'No description')} · ${html(p.storageLocation||'Unassigned')}</small></span></label>`).join('')}</div><div id="plMoveError" class="form-error" role="alert"></div><div class="modal-actions"><button type="button" class="secondary" id="plCancel">Cancel</button><button type="submit" class="primary" id="plSaveMove" disabled>Move selected pallets</button></div></form>`);
+  showModal('Move pallets','INVENTORY / PALLET LOCATIONS',`<form id="plMoveForm" class="modal-body"><label class="field">Move to<select name="location" required><option value="" disabled ${target===null?'selected':''}>Choose a location</option><option value="__apex_unassigned__" ${target===''?'selected':''}>Unassigned</option>${names().map(n=>`<option value="${html(n)}" ${same(n,target)?'selected':''}>${html(n)}</option>`).join('')}</select></label><label class="pl-move-search">Scan a pallet or search<input id="plMoveSearch" type="search" autocomplete="off" placeholder="Scan IR-560 or search pallets"></label><p id="plMoveScanStatus" role="status"></p><div id="plMoveSelected" class="pl-move-selected" aria-label="Selected pallets"></div><div class="pl-select-heading"><label><input type="checkbox" id="plSelectAll"> Select all visible pallets</label><span id="plSelectionCount" aria-live="polite"></span></div><div class="pl-pick-list">${list.map(p=>`<label data-pl-choice="${html(p.name)}" data-pl-description="${html(p.label||'')}" data-pl-current="${html(p.storageLocation||'Unassigned')}"><input type="checkbox" name="pallet" value="${html(p.name)}" ${initial.some(n=>same(n,p.name))?'checked':''}><span><strong>${html(p.name)}</strong><small>${html(p.label||'No description')} · ${html(p.storageLocation||'Unassigned')}</small></span></label>`).join('')}</div><div id="plMoveError" class="form-error" role="alert"></div><div class="modal-actions"><button type="button" class="secondary" id="plCancel">Cancel</button><button type="submit" class="primary" id="plSaveMove" disabled>Move selected pallets</button></div></form>`);
   const form=$('plMoveForm'),boxes=[...form.querySelectorAll('[name=pallet]')],all=$('plSelectAll');
   const choices=[...form.querySelectorAll('.pl-pick-list>label')],search=$('plMoveSearch');
   const visible=()=>boxes.filter(b=>!b.closest('label').hidden);
-  const sync=()=>{const count=boxes.filter(b=>b.checked).length,shown=visible();$('plSelectionCount').textContent=count+' selected · '+shown.length+' shown';$('plSaveMove').disabled=!count;all.disabled=!shown.length;all.checked=!!shown.length&&shown.every(b=>b.checked);all.indeterminate=shown.some(b=>b.checked)&&!all.checked;};
+  const destination=form.elements.location;
+  const selected=$('plMoveSelected'),scanStatus=$('plMoveScanStatus');
+  let moving=false;
+  const sync=()=>{
+   const checked=boxes.filter(b=>b.checked),count=checked.length,shown=visible();
+   $('plSelectionCount').textContent=count+' selected · '+shown.length+' shown';
+   $('plSaveMove').disabled=moving||!count||!destination.value;
+   $('plSaveMove').textContent=count?'Move '+count+' '+(count===1?'pallet':'pallets'):'Move pallets';
+   all.disabled=!shown.length;all.checked=!!shown.length&&shown.every(b=>b.checked);
+   all.indeterminate=shown.some(b=>b.checked)&&!all.checked;
+   selected.replaceChildren(...checked.map(b=>{
+    const chip=document.createElement('button');
+    chip.type='button';chip.className='secondary';chip.textContent=b.value+' ×';
+    chip.setAttribute('aria-label','Remove '+b.value+' from selection');
+    chip.onclick=()=>{b.checked=false;sync();};
+    return chip;
+   }));
+  };
   const filter=()=>{const q=search.value.trim().toLocaleLowerCase();for(const choice of choices){const haystack=(choice.dataset.plChoice+' '+choice.dataset.plDescription+' '+choice.dataset.plCurrent).toLocaleLowerCase();choice.hidden=!!q&&!haystack.includes(q);}sync();};
-  boxes.forEach(b=>b.onchange=sync);all.onchange=()=>{for(const b of visible())b.checked=all.checked;sync();};search.oninput=filter;filter();$('plCancel').onclick=closeModal;
+  destination.onchange=sync;
+  search.onkeydown=e=>{
+   if(e.key!=='Enter')return;
+   e.preventDefault();
+   const code=search.value.trim().replace(/^APEX[- :]*PALLET[- :]+/i,'');
+   if(!code||moving)return;
+   const pallet=boxes.find(b=>same(b.value,code));
+   if(!pallet){scanStatus.textContent='No exact pallet match. Choose a pallet from the filtered list.';return;}
+   scanStatus.textContent=pallet.checked?pallet.value+' already selected.':pallet.value+' added.';
+   pallet.checked=true;search.value='';filter();
+  };
+  boxes.forEach(b=>b.onchange=sync);all.onchange=()=>{for(const b of visible())b.checked=all.checked;sync();};search.oninput=filter;filter();$('plCancel').onclick=closeModal;search.focus();
   form.onsubmit=async e=>{
-   e.preventDefault();const names=boxes.filter(b=>b.checked).map(b=>b.value);if(!names.length)return;
-   const button=$('plSaveMove');button.disabled=true;
+   e.preventDefault();const names=boxes.filter(b=>b.checked).map(b=>b.value);if(!names.length||!destination.value||moving)return;
+   const targetLocation=destination.value==='__apex_unassigned__'?'':destination.value;
+   const button=$('plSaveMove');moving=true;sync();
    try{
-    if(window.ApexCompletedQA?.same(form.elements.location.value,'Completed QA')&&!await apexConfirm('Move '+names.length+' pallet(s) to Completed QA? All devices on these pallets will be archived from active Inventory and Work Queue, without changing the pallet IDs. Any unfinished repairs will be shown in the QA manifest.'))return;
+    if(window.ApexCompletedQA?.same(targetLocation,'Completed QA')&&!await apexConfirm('Move '+names.length+' pallet(s) to Completed QA? All devices on these pallets will be archived from active Inventory and Work Queue, without changing the pallet IDs. Any unfinished repairs will be shown in the QA manifest.'))return;
     // Capture the affected active assets before moving their pallet to the archive.
     // In cloud mode a pallet move and asset Location updates are separate writes.
-    const isQA=window.ApexCompletedQA?.same(form.elements.location.value,'Completed QA');
+    const isQA=window.ApexCompletedQA?.same(targetLocation,'Completed QA');
     const members=isQA?items.filter(a=>!a.deletedAt&&names.some(n=>same(n,a.pallet))):[];
-    const r=await api.movePallets({names,location:form.elements.location.value,expected:names.map(name=>({name,location:list.find(p=>same(p.name,name)).storageLocation||''}))});
+    const r=await api.movePallets({names,location:targetLocation,expected:names.map(name=>({name,location:list.find(p=>same(p.name,name)).storageLocation||''}))});
     if(!r.ok){$('plMoveError').textContent=r.error||'Could not move pallets.';return;}
     const incomplete=[];
     if(isQA){
@@ -169,7 +198,7 @@
     await refresh();
     if(incomplete.length)notify('Pallet moved, but '+incomplete.length+' asset Location fields need attention: '+incomplete.slice(0,5).join(', ')+'. Review Completed QA.','error');
     else notify(`${r.moved||names.length} pallet(s) moved`);}
-   catch{if($('plMoveError'))$('plMoveError').textContent='Unable to save. Refresh before trying again.';}finally{if(button.isConnected)sync();}
+   catch{if($('plMoveError'))$('plMoveError').textContent='Unable to save. Refresh before trying again.';}finally{moving=false;if(button.isConnected)sync();}
   };
  }
  window.ApexPalletLocations={render:()=>{render();renderDetail();},move,open:openLocation,exportParts:exportPalletParts};

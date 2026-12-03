@@ -9,8 +9,7 @@
   if(!detail||detail.querySelector('#mdSimpleCentre'))return;
   const wrap=document.createElement('section');wrap.id='mdSimpleCentre';wrap.className='md-simple-centre';
   wrap.innerHTML='<div class="md-simple-head"><h2>Microdream Dispatch Manager</h2><div>'+button('New Microdream Dispatch','new','primary')+' '+button('Refresh','refresh')+'</div></div>'+
-   '<p id="mdSimpleMessage" role="status"></p><section id="mdDispatchDraft" hidden><form class="md-simple-scan"><label>Microdream reference<input maxlength="75" id="mdSimpleReference" required></label>'+
-   '<label>Pallet number or Asset ID<input autocomplete="off" id="mdSimpleScan"></label><button class="secondary">Add scan</button></form><div id="mdSimplePreview"></div></section>'+
+   '<p id="mdSimpleMessage" role="status"></p><section id="mdDispatchDraft"><form class="md-simple-scan"><label>Pallet number or Asset ID<input autocomplete="off" id="mdSimpleScan" placeholder="Scan IR-560 or enter an Asset ID"></label><button class="primary">Add scan</button></form><div id="mdSimplePreview"></div></section>'+
    '<h3>Microdream references</h3><div id="mdSimpleReferences"></div>';
   const table=detail.querySelector('.pl-location-table-scroll,.pl-location-empty');
   if(table){
@@ -21,7 +20,8 @@
   const selection=new Map(),groups=new Map();
   let state,assets=[],locations=[],busy=false;
   function status(msg){find('#mdSimpleMessage').textContent=msg;}
-  const ref=()=>find('#mdSimpleReference').value.trim();
+  let referenceDraft='';
+  const ref=()=>referenceDraft.trim();
   const draft=()=>state.resprayAssignments.find(r=>same(r.palletName,'REF:'+ref()));
   const reason=a=>excluded(state,a,draft()?.id);
   const asset=id=>assets.find(a=>a.id===id);
@@ -31,13 +31,13 @@
    const host=find('#mdSimplePreview');
    const expanded=new Set([...host.querySelectorAll('details[open]')].map(r=>r.dataset.group));
    const eligible=[...selection.keys()].filter(id=>!reason(asset(id))).length;
-   host.innerHTML='<p>'+eligible+' eligible · '+(selection.size-eligible)+' excluded · '+ids().length+' selected</p>'+
+   host.innerHTML=(selection.size?'<p>'+eligible+' eligible · '+(selection.size-eligible)+' excluded · '+ids().length+' selected</p>':'')+
     [...groups].map(([label,members])=>'<details data-group="'+esc(label)+'" '+(expanded.has(label)?'open':'')+'><summary>'+esc(label)+' · '+members.length+' assets</summary>'+
      button('Remove scan','remove-group')+'<div class="md-simple-rows">'+members.map(id=>{
       const a=asset(id),why=reason(a);
       return '<div class="md-simple-asset" data-id="'+esc(id)+'"><input type="checkbox" aria-label="Select '+esc(id)+'" '+(why?'disabled':selection.get(id)?'checked':'')+'><span><strong>'+esc(id)+'</strong><small>'+esc(a?.model)+' · '+esc(a?.pallet||'Unassigned')+'</small></span><span>'+esc(why||'Eligible for respray')+'</span>'+button('Remove asset','remove-asset')+'</div>';
-     }).join('')+'</div></details>').join('')+button('Review Dispatch','review','primary');
-   find('[data-md-action="review"]').disabled=!ids().length;
+     }).join('')+'</div></details>').join('')+(selection.size?button('Review Dispatch','review','primary'):'');
+   const reviewButton=find('[data-md-action="review"]');if(reviewButton)reviewButton.disabled=!ids().length;
   }
   function scan(){
    if(!state||busy)return;
@@ -84,12 +84,20 @@
   }
   function review(){
    const reference=ref(),assetIds=ids();
-   if(!/^[-A-Za-z0-9/._ ]{1,75}$/.test(reference)){status('Enter a valid Microdream reference.');find('#mdSimpleReference').focus();return;}
-   modal('Review dispatch · '+reference,'<p>'+assetIds.length+' assets selected</p><ul>'+assetIds.map(id=>'<li>'+esc(id)+' · '+esc(asset(id)?.model)+' · '+esc(asset(id)?.pallet||'Unassigned')+'</li>').join('')+'</ul>'+
+   if(!assetIds.length)return;
+   modal('Review dispatch','<label>Microdream reference<input id="mdSimpleReference" maxlength="75" value="'+esc(reference)+'" placeholder="MD100241187-7"></label><p>'+assetIds.length+' assets selected</p><ul>'+assetIds.map(id=>'<li>'+esc(id)+' · '+esc(asset(id)?.model)+' · '+esc(asset(id)?.pallet||'Unassigned')+'</li>').join('')+'</ul>'+
     button('Confirm Dispatch &amp; Generate Paperwork','confirm','primary')+'<p role="status"></p>',host=>{
-    host.querySelector('[data-md-action="confirm"]').onclick=()=>change({type:'confirmMicrodreamDispatch',reference,assetIds},r=>{
-     selection.clear();groups.clear();find('#mdDispatchDraft').hidden=true;queueMicrotask(refresh);paperwork(r);
-    });
+    const input=host.querySelector('#mdSimpleReference');
+    input.oninput=()=>{referenceDraft=input.value;};
+    input.focus();
+    host.querySelector('[data-md-action="confirm"]').onclick=()=>{
+     if(!/^[-A-Za-z0-9/._ ]{1,75}$/.test(ref())){
+      host.querySelector('[role="status"]').textContent='Enter a valid Microdream reference.';input.focus();return;
+     }
+     change({type:'confirmMicrodreamDispatch',reference:ref(),assetIds},r=>{
+      selection.clear();groups.clear();referenceDraft='';draw();queueMicrotask(refresh);paperwork(r);
+     });
+    };
    });
   }
   function returns(r){
@@ -155,7 +163,7 @@
    }catch(e){status(e.message||'Could not load Microdream.');}
    finally{busy=false;}
   }
-  function newDraft(){groups.clear();selection.clear();find('form').reset();find('#mdDispatchDraft').hidden=false;draw();find('#mdSimpleReference').focus();}
+  function newDraft(){groups.clear();selection.clear();referenceDraft='';find('form').reset();draw();find('#mdSimpleScan').focus();}
   wrap.onclick=e=>{
    const control=e.target.closest('[data-md-action]');
    if(!control)return;
@@ -173,7 +181,7 @@
    }
    if(action==='load-draft'){
     const stored=state.resprayAssignments.find(r=>r.id===control.dataset.record);
-    newDraft();find('#mdSimpleReference').value=stored.reference;
+    newDraft();referenceDraft=stored.reference;
     groups.set('Saved draft',stored.assetIds);
     for(const id of stored.assetIds)selection.set(id,true);
     draw();find('#mdSimpleScan').focus();
@@ -181,7 +189,6 @@
   };
   wrap.onchange=e=>{if(e.target.matches('[data-id] input')){selection.set(e.target.closest('[data-id]').dataset.id,e.target.checked);draw();}};
   find('form').onsubmit=e=>{e.preventDefault();scan();};
-  find('#mdSimpleReference').oninput=draw;
   refresh();
  }
  window.ApexMicrodreamSimple=Object.freeze({mount});

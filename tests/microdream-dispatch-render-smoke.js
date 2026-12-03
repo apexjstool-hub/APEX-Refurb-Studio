@@ -46,12 +46,11 @@ app.whenReady().then(async()=>{
    themes.push(getComputedStyle(find('#mdSimpleCentre')).backgroundColor);
   }
   click('new');
-  find('#mdSimpleReference').value='MD-123';
   for(const scan of ['IR-551','IR-551','APEX ASSET C']){
    find('#mdSimpleScan').value=scan;find('form').dispatchEvent(new Event('submit',{cancelable:true}));
   }
   const preview=find('#mdSimplePreview').textContent;
-  click('review');modal.querySelector('[data-md-action="confirm"]').click();
+  click('review');const ref=modal.querySelector('#mdSimpleReference');ref.value='MD-123';ref.dispatchEvent(new Event('input'));modal.querySelector('[data-md-action="confirm"]').click();
   await wait();
   const previewFrame=modal.querySelector('iframe');
   return {themes,preview,sent,paperwork:previewFrame?.getAttribute('src'),documents:[...modal.querySelectorAll('option')].map(o=>o.textContent)};
@@ -62,6 +61,34 @@ app.whenReady().then(async()=>{
  assert.deepEqual(results.sent,[{type:'confirmMicrodreamDispatch',reference:'MD-123',assetIds:['A','C']}]);
  assert.equal(results.paperwork,'microdream-print-page.html');
  assert.deepEqual(results.documents,['Original Microdream paperwork','Dispatch manifest']);
+ await window.webContents.executeJavaScript(`
+  window.$=id=>document.getElementById(id);
+  window.html=value=>String(value??'');
+  window.items=[];
+  window.managedPallets=[{name:'IR-551',storageLocation:'Workshop'},{name:'IR-552',storageLocation:''}];
+  window.ApexPalletLocationData={available:true,names:['Workshop','Receiving','Microdream']};
+  window.currentPage='';window.setPage=()=>true;window.notify=()=>{};window.refresh=async()=>{};
+  window.api.createPalletLocation=()=>{};
+  window.api.movePallets=async input=>{window.moveRequest=input;return {ok:true,moved:input.names.length};};
+ `);
+ await window.webContents.executeJavaScript(fs.readFileSync(path.join(root,'pallet-locations.js'),'utf8'));
+ const move=await window.webContents.executeJavaScript(`(async()=>{
+  ApexPalletLocations.move();
+  const search=$('plMoveSearch'),save=$('plSaveMove'),form=$('plMoveForm');
+  for(const scan of ['APEX PALLET IR-551','IR-551','IR-552']){
+   search.value=scan;search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true}));
+  }
+  const selected=[...$('plMoveSelected').children].map(b=>b.textContent);
+  const disabledBeforeDestination=save.disabled;
+  $('plMoveSelected').lastElementChild.click();
+  form.elements.location.value='Receiving';form.elements.location.dispatchEvent(new Event('change'));
+  const label=save.textContent;
+  form.dispatchEvent(new Event('submit',{cancelable:true}));await new Promise(r=>setTimeout(r,50));
+  return {selected,disabledBeforeDestination,label,request:window.moveRequest};
+ })()`);
+ assert.deepEqual(move,{selected:['IR-551 ×','IR-552 ×'],disabledBeforeDestination:true,label:'Move 1 pallet',
+  request:{names:['IR-551'],location:'Receiving',expected:[{name:'IR-551',location:'Workshop'}]}});
+
  console.log('Microdream dispatch renderer passed in light and dark themes.');
  finish(0);
 }).catch(error=>finish(1,error));
