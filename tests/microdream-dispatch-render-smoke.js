@@ -27,10 +27,11 @@ app.whenReady().then(async()=>{
   const jobs={A:{parts:[part('Respray')]},B:{parts:[part('Respray'),part('Battery')]},C:{parts:[part('Respray')]},D:{parts:[part('Respray')]}};
   const sent=[];
   const workflow={jobs,resprayAssignments:[],resprayPallets:[
-   {id:'partial',palletName:'REF:PARTIAL',reference:'PARTIAL',dispatchVersion:2,status:'Partially returned',manifest:[{assetId:'R1',returnedAt:'2026-12-03',originalPallet:'X1'},{assetId:'R2',originalPallet:'X1'}]},
+   {id:'partial',palletName:'REF:PARTIAL',reference:'PARTIAL',dispatchVersion:2,status:'Partially returned',updatedAt:'revision-1',manifest:[{assetId:'R1',returnedAt:'2026-12-03',originalPallet:'X1'},{assetId:'R2',model:'Latitude',originalPallet:'X1'}]},
    {id:'returned',palletName:'REF:RETURNED',reference:'RETURNED',dispatchVersion:2,status:'Returned',manifest:[{assetId:'R3',returnedAt:'2026-12-03',originalPallet:'X2'}]}
   ]};
   window.api={list:async()=>({ok:true,items}),workflow:async()=>({ok:true,workflow}),workflowAction:async command=>{
+   if(command.type==='returnMicrodreamAssets'){window.returnCommand=command;return {ok:true};}
    sent.push(command);
    const assignment={id:'draft',palletName:command.palletName,reference:command.reference,
     assetIds:command.assetIds,sourcePallets:['IR-551','IR-552'],updatedAt:String(sent.length)};
@@ -71,7 +72,12 @@ app.whenReady().then(async()=>{
   const active=find('#mdSimpleReferences').textContent;
   const reference=find('#mdActiveReference').textContent;
   click('history');const history=find('#mdSimpleReferences').textContent;
-  return {themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits};
+  click('scan-return');
+  modal.querySelector('input').value='APEX-MD:PARTIAL';
+  modal.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));await wait();
+  const selectedReturns=[...modal.querySelectorAll('[data-stage]:checked')].map(el=>el.value);
+  modal.querySelector('[data-md-action="return"]').click();await wait();
+  return {themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits,selectedReturns,returned:window.returnCommand};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
  assert.match(results.locationSummary,/1 added · 1 already included · 1 skipped/);
@@ -80,6 +86,8 @@ app.whenReady().then(async()=>{
  assert(results.sent.every(c=>c.type==='saveResprayAssignment'&&c.referenceWorkspace));
  assert.equal(results.reference,'MD-123');
  assert.equal(results.fits,true);
+ assert.deepEqual(results.selectedReturns,['R2']);
+ assert.deepEqual(results.returned,{type:'returnMicrodreamAssets',dispatchId:'partial',expectedUpdatedAt:'revision-1',assetIds:['R2'],destination:'',confirmChecked:false});
  assert.deepEqual(results.headers,['Asset ID','Model','Original pallet']);
  assert.deepEqual(results.assetTable,[['A','Latitude','IR-551'],['C','Latitude','IR-552'],['D','Latitude','IR-553']]);
  assert.deepEqual(results.removeLabels,['Remove asset A from this reference','Remove asset C from this reference','Remove asset D from this reference']);

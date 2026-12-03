@@ -38,3 +38,21 @@ test('A4 pallet barcode escapes user-controlled display strings',()=>{
  assert.match(html,/&lt;img src=x onerror=alert\(1\)&gt;/);
  assert.doesNotMatch(html,/<img src=x/);
 });
+
+test('Microdream thermal QR encodes the saved reference',()=>{
+ const zxing=require('@zxing/library');
+ const reference='MD100241187-7';
+ const meta=docs.select({resprayPallets:[{id:'shipment',dispatchVersion:2,reference,manifest:[{assetId:'A'}]}]},'microdream','shipment');
+ const html=docs.microdreamLabelDocument(meta);
+ assert.match(html,/@page\{size:101\.6mm 50\.8mm/);
+ assert.match(html,/MD100241187-7/);
+ const modules=Number(html.match(/viewBox="0 0 (\d+) \d+"/)[1]);
+ const scale=5,width=modules*scale,pixels=new Uint8ClampedArray(width*width).fill(255);
+ for(const [,x,y] of html.matchAll(/<rect x="(\d+)" y="(\d+)" width="1" height="1"\/>/g)){
+  const offset=Number(y)*scale*width+Number(x)*scale;
+  for(let row=0;row<scale;row++)pixels.fill(0,offset+row*width,offset+row*width+scale);
+ }
+ const bitmap=new zxing.BinaryBitmap(new zxing.HybridBinarizer(new zxing.RGBLuminanceSource(pixels,width,width)));
+ assert.equal(new zxing.QRCodeReader().decode(bitmap).getText(),'APEX-MD:'+reference);
+ assert.throws(()=>docs.select({},'microdream','shipment'),/not found/i);
+});

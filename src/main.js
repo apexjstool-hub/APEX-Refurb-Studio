@@ -785,7 +785,15 @@ app.whenReady().then(()=>{
   const document=require('./microdream-documents').forDispatch(dispatch);
   return require('./microdream-output').output({...input,manifest:input.documentType==='manifest'?dispatch:undefined},win,null,document);
  }if(input.reportId){const saved=await inventoryCall('POST','/v1/microdream-reports',{action:'get',id:input.reportId},()=>require('./microdream-reports').apply(loadDB(),{action:'get',id:input.reportId}));if(!saved.ok)return saved;if(saved.report.revision!==input.expectedRevision)return {ok:false,error:'This report was updated elsewhere. Reopen View report before printing.'};return require('./microdream-output').output(input,win,null,saved.report.document);}const data=await inventoryCall('GET','/v1/items',null,()=>localList());if(!data.ok)return data;return require('./microdream-output').output(input,win,data);}));
- ipcMain.handle('inventory:printAssignment',secured(async input=>{const data=await inventoryCall('GET','/v1/items',null,()=>localList());if(!data.ok)return data;return require('./assignment-output').output(input,win,data);}));
+ ipcMain.handle('inventory:printAssignment',secured(async input=>{
+  if(input?.kind==='microdream'){
+   const result=await inventoryCall('GET','/v1/operations',null,()=>({ok:true,workflow:loadDB().operations}));
+   if(!result.ok)return result;
+   return require('./assignment-output').output(input,win,result.workflow);
+  }
+  const data=await inventoryCall('GET','/v1/items',null,()=>localList());if(!data.ok)return data;
+  return require('./assignment-output').output(input,win,data);
+ }));
  ipcMain.handle('inventory:labelStudioSettings',secured(input=>{const store=require('./label-studio-settings'),file=path.join(userDir(),'label-studio-settings.json');return {ok:true,settings:input?.action==='save'?store.save(file,input):store.read(file)};}));
  ipcMain.handle('inventory:saveLabelPdf',secured(input=>require('./label-output').outputLabel(input,win,'pdf')));
  ipcMain.handle('inventory:printAssetLabel',secured(input=>require('./label-output').outputLabel(input,win,'print')));
