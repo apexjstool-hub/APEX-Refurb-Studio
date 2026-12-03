@@ -298,6 +298,13 @@ async function cloudInventoryCall(method,route,payload,expectedRevision){
   return response.ok?{ok:true,workflow:response.workflow}:response;
  }
  if(method==='POST'&&route==='/v1/operations/action'){
+  if(require('./microdream-dispatch').types.includes(payload?.type)){
+   try{
+    const r=await cloudFetch('/rest/v1/rpc/apex_microdream_dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_command:payload}),signal:AbortSignal.timeout(20000)});
+    const result=await r.json();
+    return r.ok?result:{ok:false,error:result.message||'Microdream dispatch unavailable.'};
+   }catch{return {ok:false,error:'Could not confirm the Microdream change. Refresh before retrying.'};}
+  }
   const current=await cloudWorkflowGet();
   if(!current.ok)return current;
   const assets=await cloudInventoryCall('GET','/v1/items',null);
@@ -654,7 +661,8 @@ app.whenReady().then(()=>{
  ipcMain.handle('inventory:assetActivity',secured(input=>inventoryCall('POST','/v1/asset-activity',input,()=>assetActivity.page(loadDB(),input))));
  ipcMain.handle('inventory:workflow',secured(()=>inventoryCall('GET','/v1/operations',null,()=>({ok:true,workflow:loadDB().operations}))));
  ipcMain.handle('inventory:workflowAction',secured(command=>inventoryCall('POST','/v1/operations/action',command,()=>{
-  const db=loadDB();const cloned=structuredClone(db.operations);const r=workflow.apply(cloned,db.items,command);
+  const db=loadDB();const dispatch=require('./microdream-dispatch');
+  const r=dispatch.types.includes(command?.type)?dispatch.apply(db,command):workflow.apply(structuredClone(db.operations),db.items,command);
   if(r.ok){db.operations=r.workflow;atomic(dbPath(),db);}return r;
  })));
  ipcMain.handle('inventory:list',secured(async knownVersion=>{
@@ -769,7 +777,14 @@ app.whenReady().then(()=>{
  }));
  ipcMain.handle('inventory:microdreamReports',secured(input=>inventoryCall('POST','/v1/microdream-reports',input,()=>{const db=loadDB(),result=require('./microdream-reports').apply(db,input);if(result.ok&&['create','update'].includes(input.action))atomic(dbPath(),db);return result;})));
  ipcMain.handle('inventory:microdreamPreview',secured(async input=>{try{const data=await inventoryCall('GET','/v1/items',null,()=>localList());if(!data.ok)return data;return {ok:true,document:require('./microdream-documents').select(data,input)};}catch(e){return {ok:false,error:e.message};}}));
- ipcMain.handle('inventory:printMicrodreamRequest',secured(async input=>{if(input.reportId){const saved=await inventoryCall('POST','/v1/microdream-reports',{action:'get',id:input.reportId},()=>require('./microdream-reports').apply(loadDB(),{action:'get',id:input.reportId}));if(!saved.ok)return saved;if(saved.report.revision!==input.expectedRevision)return {ok:false,error:'This report was updated elsewhere. Reopen View report before printing.'};return require('./microdream-output').output(input,win,null,saved.report.document);}const data=await inventoryCall('GET','/v1/items',null,()=>localList());if(!data.ok)return data;return require('./microdream-output').output(input,win,data);}));
+ ipcMain.handle('inventory:printMicrodreamRequest',secured(async input=>{if(input.dispatchId){
+  const data=await inventoryCall('GET','/v1/operations',null,()=>({ok:true,workflow:loadDB().operations}));
+  if(!data.ok)return data;
+  const dispatch=data.workflow.resprayPallets.find(r=>r.id===input.dispatchId&&r.dispatchVersion===2);
+  if(!dispatch)return {ok:false,error:'Dispatch not found.'};
+  const document=require('./microdream-documents').forDispatch(dispatch);
+  return require('./microdream-output').output({...input,manifest:input.documentType==='manifest'?dispatch:undefined},win,null,document);
+ }if(input.reportId){const saved=await inventoryCall('POST','/v1/microdream-reports',{action:'get',id:input.reportId},()=>require('./microdream-reports').apply(loadDB(),{action:'get',id:input.reportId}));if(!saved.ok)return saved;if(saved.report.revision!==input.expectedRevision)return {ok:false,error:'This report was updated elsewhere. Reopen View report before printing.'};return require('./microdream-output').output(input,win,null,saved.report.document);}const data=await inventoryCall('GET','/v1/items',null,()=>localList());if(!data.ok)return data;return require('./microdream-output').output(input,win,data);}));
  ipcMain.handle('inventory:printAssignment',secured(async input=>{const data=await inventoryCall('GET','/v1/items',null,()=>localList());if(!data.ok)return data;return require('./assignment-output').output(input,win,data);}));
  ipcMain.handle('inventory:labelStudioSettings',secured(input=>{const store=require('./label-studio-settings'),file=path.join(userDir(),'label-studio-settings.json');return {ok:true,settings:input?.action==='save'?store.save(file,input):store.read(file)};}));
  ipcMain.handle('inventory:saveLabelPdf',secured(input=>require('./label-output').outputLabel(input,win,'pdf')));

@@ -92,6 +92,17 @@ function autoDraft(s,assetId){
 }
 function validateCompletion(job){if(job.parts.some(p=>p.fitted<p.qty))throw Error('All required parts must be fitted before completing the job.');
  if(QC.some(k=>job.qc[k]!==true))throw Error('Complete the four QC checks before finishing this job.');}
+function completeDispatchedRespray(s,job,part,assetId,at,by){
+   let left=part.qty-part.received;
+   for(const order of s.orders.filter(o=>o.status!=='Draft'))for(const line of order.lines||[]){
+    if(line.assetId!==assetId||line.partId!==part.id||left<=0)continue;
+    const fill=Math.min(left,Math.max(0,line.qty-line.received));line.received+=fill;left-=fill;
+    if(fill)order.updatedAt=at;
+   }
+   part.received=part.qty;part.fitted=part.qty;
+   part.lastReceivedAt=at;part.lastReceivedBy=by;
+   part.lastProgressAt=at;part.lastProgressBy=by;job.updatedAt=at;
+}
 function apply(state,assets,cmd,by='Administrator'){
  const s=init(state);try{
  if(!cmd||typeof cmd!=='object')throw Error('Invalid workflow request.');
@@ -111,7 +122,7 @@ function apply(state,assets,cmd,by='Administrator'){
    if(!asset||!j||['Completed','On Hold'].includes(j.status))throw Error('Asset '+assetId+' is not available for respray.');
    if(!j.parts.some(p=>isCosmetic(p.name)&&p.fitted<p.qty))throw Error('Asset '+assetId+' has no outstanding respray.');
    const occupied=s.resprayAssignments.some(x=>String(x.palletName||'').toLowerCase()!==key&&(x.assetIds||[]).includes(assetId));
-   const inTransit=s.resprayPallets.some(x=>['Dispatched','Returned'].includes(x.status)&&(x.manifest||[]).some(row=>row.assetId===assetId));
+   const inTransit=s.resprayPallets.some(x=>require('./microdream-dispatch').active(x)&&(x.manifest||[]).some(row=>row.assetId===assetId&&!row.inspectedAt));
    if(occupied||inTransit)throw Error('Asset '+assetId+' is already allocated to another Microdream respray job.');
   }
   const sourcePallets=[...new Set(ids.map(assetId=>clip(assets.find(a=>a.id===assetId)?.pallet,80)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
@@ -125,7 +136,8 @@ function apply(state,assets,cmd,by='Administrator'){
  if(['dispatchResprayPallet','returnResprayPallet','completeResprayPallet'].includes(type)){
   const pallet=clip(cmd.palletName,80),key=pallet.toLowerCase();
   if(!pallet)throw Error('Choose a Microdream pallet.');
-  const active=s.resprayPallets.find(x=>String(x.palletName||'').toLowerCase()===key&&['Dispatched','Returned'].includes(x.status));
+  const active=s.resprayPallets.find(x=>String(x.palletName||'').toLowerCase()===key&&['Dispatched','Returned','Partially returned'].includes(x.status));
+  if(active?.dispatchVersion===2)throw Error('Manage returns and inspections in Microdream Dispatch Manager.');
   if(type==='dispatchResprayPallet'){
    if(active)throw Error('This pallet already has an active respray dispatch.');
    const assigned=s.resprayAssignments.find(x=>String(x.palletName||'').toLowerCase()===key);
@@ -136,6 +148,7 @@ function apply(state,assets,cmd,by='Administrator'){
    for(const asset of candidates){
     if(!asset)throw Error('Assigned asset no longer exists. Refresh the Microdream assignment.');
     const job=s.jobs[asset.id];
+    if(s.resprayPallets.some(r=>r.dispatchVersion===2&&require('./microdream-dispatch').active(r)&&r.manifest.some(m=>m.assetId===asset.id&&!m.inspectedAt)))throw Error('Asset '+asset.id+' is already assigned to Microdream Dispatch Manager.');
     if(!job||['Completed','On Hold'].includes(job.status))throw Error('Assigned asset is not ready for respray: '+asset.id);
     const parts=job.parts.filter(p=>isCosmetic(p.name)&&p.fitted<p.qty).map(p=>({partId:p.id,qty:p.qty,name:p.name}));
     if(!parts.length&&assigned)throw Error('Asset '+asset.id+' no longer requires respray. Remove it from this assignment.');
@@ -169,15 +182,7 @@ function apply(state,assets,cmd,by='Administrator'){
    }
   }
   for(const {job,part,assetId} of prepared){
-   let left=part.qty-part.received;
-   for(const order of s.orders.filter(o=>o.status!=='Draft'))for(const line of order.lines||[]){
-    if(line.assetId!==assetId||line.partId!==part.id||left<=0)continue;
-    const fill=Math.min(left,Math.max(0,line.qty-line.received));line.received+=fill;left-=fill;
-    if(fill)order.updatedAt=stamp();
-   }
-   part.received=part.qty;part.fitted=part.qty;
-   part.lastReceivedAt=stamp();part.lastReceivedBy=by;
-   part.lastProgressAt=stamp();part.lastProgressBy=by;job.updatedAt=stamp();
+   completeDispatchedRespray(s,job,part,assetId,stamp(),by);
    history(s,'Respray Completed',part.name+' × '+part.qty+' · '+pallet,assetId,by);
   }
   active.status='Completed';active.completedAt=stamp();active.completedBy=clip(by,80);
@@ -544,5 +549,5 @@ function outstanding(state){const s=init(state);const output=[];
  for(const j of Object.values(s.jobs))for(const p of j.parts){const ordered=s.orders.filter(o=>o.status!=='Draft').flatMap(o=>o.lines).filter(l=>l.assetId===j.assetId&&l.partId===p.id).reduce((n,l)=>n+l.qty-l.received,0);output.push({...p,assetId:j.assetId,toOrder:Math.max(0,p.qty-p.received-ordered),onOrder:ordered});}
  return output;
 }
-module.exports={init,ensure,syncRefurb,apply,outstanding,autoDraft,STATUSES,PART_STATUSES,QC};
+module.exports={completeDispatchedRespray,init,ensure,syncRefurb,apply,outstanding,autoDraft,STATUSES,PART_STATUSES,QC};
 

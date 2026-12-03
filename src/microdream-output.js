@@ -6,7 +6,7 @@ async function renderDocument(input,data,savedDocument){
  if(input.expectedFingerprint!==undefined&&input.expectedFingerprint!==document.fingerprint)throw Error('The selected pallets or devices changed. Update the preview before printing.');
  const win=new BrowserWindow({show:false,width:1200,height:850,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,backgroundThrottling:false}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
- try{await win.loadFile(path.join(__dirname,'renderer/microdream-print-page.html'));await win.webContents.executeJavaScript('window.renderMicrodreamDocument('+JSON.stringify(document)+')');return {window:win,document};}
+ try{await win.loadFile(path.join(__dirname,'renderer/microdream-print-page.html'));await win.webContents.executeJavaScript('window.renderMicrodreamDocument('+JSON.stringify(document)+','+JSON.stringify({manifest:input.manifest})+')');return {window:win,document};}
  catch(e){win.destroy();throw e;}
 }
 async function output(input,parent,data,savedDocument){let rendered;
@@ -15,7 +15,7 @@ async function output(input,parent,data,savedDocument){let rendered;
   if(typeof input.expectedFingerprint!=='string')throw Error('Create a preview before printing.');
   rendered=await renderDocument(input,data,savedDocument);const win=rendered.window;
   if(input.mode==='pdf'){
-   const selected=await dialog.showSaveDialog(parent,{title:'Save Microdream job request',defaultPath:'Microdream-Job-Request'+(rendered.document.jobRef?'-'+rendered.document.jobRef.replace(/[^a-zA-Z0-9_-]/g,'_'):'')+'.pdf',filters:[{name:'PDF',extensions:['pdf']}]});
+   const selected=await dialog.showSaveDialog(parent,{title:'Save Microdream job request',defaultPath:(input.manifest?'Microdream-Dispatch-Manifest':'Microdream-Job-Request')+(rendered.document.jobRef?'-'+rendered.document.jobRef.replace(/[^a-zA-Z0-9_-]/g,'_'):'')+'.pdf',filters:[{name:'PDF',extensions:['pdf']}]});
    if(selected.canceled||!selected.filePath)return {ok:false,cancelled:true};
    await fs.promises.writeFile(selected.filePath,await win.webContents.printToPDF(pdfOptions()));return {ok:true,count:rendered.document.total};
   }

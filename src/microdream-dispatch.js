@@ -1,0 +1,103 @@
+'use strict';
+(function (root, factory) {
+ const node=typeof module==='object'&&module.exports;
+ const api=factory(node?require('./repair-work-type'):root.ApexRepairWork);
+ if(node)module.exports=api;else root.ApexMicrodreamDispatch=api;
+})(globalThis,function ({isCosmetic,isReplacement,bundledKeyboard}) {
+ const active=row=>['Dispatched','Returned','Partially returned'].includes(row.status);
+ const same=(a,b)=>String(a??'').trim().toLowerCase()===String(b??'').trim().toLowerCase();
+ const types=['confirmMicrodreamDispatch','returnMicrodreamAssets','inspectMicrodreamAssets','recordMicrodreamCost'];
+ function excluded(state,asset,draftId){
+  if(!asset||asset.deletedAt)return 'Asset unavailable';
+  const id=asset.id;
+  if((state.resprayAssignments||[]).some(r=>r.id!==draftId&&r.assetIds.includes(id))||
+     (state.resprayPallets||[]).some(r=>active(r)&&r.manifest.some(m=>m.assetId===id&&!m.inspectedAt)))
+   return 'Already assigned to Microdream';
+  const job=state.jobs[id],parts=job?.parts;
+  if(!parts?.length||parts.some(p=>!p.name?.trim()||!Number.isInteger(p.qty)||p.qty<1||!Number.isInteger(p.fitted)||p.fitted<0||p.fitted>p.qty))
+   return 'Refurbishment requirements unknown';
+  const cosmetics=parts.filter(p=>isCosmetic(p.name));
+  if(!cosmetics.length)return 'No respray required';
+  if(!cosmetics.some(p=>p.fitted<p.qty))return 'Respray already complete';
+  if(['Completed','On Hold'].includes(job.status))return 'Refurbishment closed or on hold';
+  if(parts.some(p=>(isReplacement(p.name)||bundledKeyboard(p.name))&&p.fitted<p.qty))return 'Replacement parts still outstanding';
+  if(!asset.model?.trim())return 'Model missing for paperwork';
+  return '';
+ }
+ function apply(db,command,by='Administrator'){
+  const state=structuredClone(db.operations);
+  const {type}=command;
+  const reference=String(command.reference??'').trim();
+  const now=new Date().toISOString();
+  try{
+   const manifestRows=state.resprayPallets;
+   let record=manifestRows.find(r=>r.dispatchVersion===2&&r.id===command.dispatchId);
+   if(type==='recordMicrodreamCost'){
+    if(!record||record.updatedAt!==command.expectedUpdatedAt)throw Error('Dispatch changed. Refresh and retry.');
+    if(!/^\d{1,7}(?:\.\d{1,2})?$/.test(String(command.cost)))throw Error('Enter a valid GBP amount.');
+    record.costPence=Math.round(Number(command.cost)*100);
+   }else{
+    const ids=command.assetIds;
+    if(!Array.isArray(ids)||!ids.length||ids.length>300||new Set(ids).size!==ids.length)throw Error('Choose 1–300 different assets.');
+    const assets=ids.map(id=>db.items.find(a=>a.id===id&&!a.deletedAt));
+    if(assets.some(a=>!a))throw Error('An asset is unavailable. Refresh and review the selection.');
+    if(type==='confirmMicrodreamDispatch'){
+     if(!/^[-A-Za-z0-9/._ ]{1,75}$/.test(reference))throw Error('Enter a valid Microdream reference.');
+     if(manifestRows.some(r=>same(r.reference,reference)||same(r.palletName,'REF:'+reference)))throw Error('This reference already exists.');
+     const draft=state.resprayAssignments.find(r=>same(r.palletName,'REF:'+reference));
+     for(const asset of assets){
+      const reason=excluded(state,asset,draft?.id);
+      if(reason)throw Error(asset.id+': '+reason);
+     }
+     const manifest=assets.map(a=>({
+      assetId:a.id,originalPallet:a.pallet,previousLocation:a.location,
+      manufacturer:a.manufacturer,model:a.model,serial:a.serial,productType:a.productType||a.category,
+      parts:state.jobs[a.id].parts.filter(p=>isCosmetic(p.name)&&p.fitted<p.qty).map(p=>({partId:p.id,name:p.name,qty:p.qty}))
+     }));
+     record={id:require('node:crypto').randomUUID(),palletName:'REF:'+reference,reference,dispatchVersion:2,
+      status:'Dispatched',dispatchedAt:now,dispatchedBy:by,manifest,events:[]};
+     manifestRows.unshift(record);
+     if(draft){
+      draft.assetIds=draft.assetIds.filter(id=>!ids.includes(id));
+      draft.sourcePallets=[...new Set(db.items.filter(a=>draft.assetIds.includes(a.id)).map(a=>a.pallet).filter(Boolean))];
+      if(!draft.assetIds.length)state.resprayAssignments=state.resprayAssignments.filter(r=>r!==draft);
+     }
+    }else{
+     if(!record||record.updatedAt!==command.expectedUpdatedAt)throw Error('Dispatch changed. Refresh and retry.');
+     if(type==='inspectMicrodreamAssets'&&command.confirmChecked!==true)throw Error('Confirm the respray inspection first.');
+     for(const asset of assets){
+      const row=record.manifest.find(m=>m.assetId===asset.id);
+      if(!row)throw Error(asset.id+' is outside this dispatch.');
+      if(type==='returnMicrodreamAssets'){
+       if(row.returnedAt)throw Error(asset.id+' is already returned.');
+       if(command.destination&&!db.locations.includes(command.destination))throw Error('Choose a saved destination.');
+       row.returnedAt=now;row.destination=command.destination||row.previousLocation||'Unassigned';
+      }else if(type==='inspectMicrodreamAssets'){
+       if(!row.returnedAt||row.inspectedAt)throw Error(asset.id+' must be returned and awaiting inspection.');
+       const job=state.jobs[asset.id];
+       for(const task of row.parts){
+        const part=job?.parts.find(p=>p.id===task.partId);
+        if(!part||!isCosmetic(part.name)||part.qty!==task.qty)throw Error('Respray requirement changed for '+asset.id);
+        require('./refurb-workflow').completeDispatchedRespray(state,job,part,asset.id,now,by);
+       }
+       row.inspectedAt=now;
+      }else throw Error('Invalid Microdream action.');
+     }
+     record.status=record.manifest.every(m=>m.inspectedAt)?'Completed':record.manifest.every(m=>m.returnedAt)?'Returned':'Partially returned';
+    }
+    for(const asset of assets){
+     const row=record.manifest.find(m=>m.assetId===asset.id);
+     if(type==='confirmMicrodreamDispatch')asset.location='Microdream';
+     if(type==='returnMicrodreamAssets')asset.location=row.destination;
+     asset.updatedAt=now;
+     asset.history=[...(asset.history||[]),{id:require('node:crypto').randomUUID(),type,detail:reference||record.reference,at:now,by}];
+    }
+   }
+   record.updatedAt=now;
+   record.events.push({type,at:now,by,assetIds:command.assetIds||[],destination:command.destination||'',costPence:record.costPence});
+   db.operations=state;
+   return {ok:true,dispatch:record,workflow:state};
+  }catch(e){return {ok:false,error:e.message};}
+ }
+ return {same,active,excluded,types,apply};
+});

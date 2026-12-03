@@ -12,12 +12,11 @@ const start=()=>flow.init({jobs:{
  B1:{assetId:'B1',status:'Awaiting Parts',parts:[part('spray2','Keyboard respray')],qc:{}}
 },orders:[],audit:[]});
 const save=(state,ids,existing)=>flow.apply(state,assets,{type:'saveResprayAssignment',palletName:'REF:MD100241187-7',reference:'MD100241187-7',assetIds:ids,expectedAssignmentId:existing?.id||null,expectedUpdatedAt:existing?.updatedAt||''});
-test('Simple scan UI is mounted at Microdream and does not write asset pallet or location',()=>{
+test('Dispatch Manager uses Pallet Locations and routes changes through the server',()=>{
  assert.match(markup,/microdream-simple-centre\.js/);
  assert.match(locations,/ApexMicrodreamSimple\?\.mount\(detail\)/);
- assert.match(ui,/mdSimpleScan/);assert.match(ui,/Pallet number or Asset ID/);assert.match(ui,/Add to review/);
- assert.match(ui,/Add selected to reference/);assert.match(ui,/Confirm dispatched/);
- assert.match(ui,/input\.checked/);assert.match(ui,/preview\.filter\(eligible\)/);
+ assert.match(ui,/Confirm Dispatch &amp; Generate Paperwork/);
+ assert.match(ui,/api\.workflowAction\(command\)/);
  assert.doesNotMatch(ui,/api\.(?:update|movePallets|moveAssets|bulkMove)\s*\(/);
 });
 test('Original IR-560 and IR-561 assets join one reference independently of physical pallet location',()=>{

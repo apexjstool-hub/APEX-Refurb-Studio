@@ -320,7 +320,8 @@ const server=http.createServer(async(req,res)=>{
     if(pathname==='/v1/microdream-reports'&&req.method==='POST'){const input=await body(req),result=require('../src/microdream-reports').apply(data,input);if(result.ok&&['create','update'].includes(input.action)){data.version++;save();}return json(res,result.ok?200:400,result);}
     if(pathname==='/v1/operations'&&req.method==='GET')return json(res,200,{ok:true,workflow:data.operations,version:data.version});
     if(pathname==='/v1/operations/action'&&req.method==='POST'){
-      const draft=structuredClone(data.operations);const result=workflow.apply(draft,data.items.filter(a=>!a.deletedAt),await body(req));
+      const command=await body(req),dispatch=require('../src/microdream-dispatch');
+      const result=dispatch.types.includes(command?.type)?dispatch.apply(data,command):workflow.apply(structuredClone(data.operations),data.items.filter(a=>!a.deletedAt),command);
       if(!result.ok)return json(res,400,result);
       data.operations=result.workflow;data.version++;save();return json(res,200,{...result,version:data.version});
     }

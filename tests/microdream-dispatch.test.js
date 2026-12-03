@@ -1,0 +1,56 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const md=require('../src/microdream-dispatch'),flow=require('../src/refurb-workflow');
+const docs=require('../src/microdream-documents'),inventory=require('../src/inventory-workflow');
+const part=(name,fitted=0)=>({id:name,name,qty:1,received:fitted,fitted});
+function fixture(){
+ const requirements={A:[part('Full respray')],B:[part('Lid respray'),part('Battery',1)],
+  C:[part('Lid respray'),part('Battery')],D:[part('Battery')],E:[],F:[part('Lid respray',1)],
+  G:[part('Keyboard + respray')]};
+ const items=Object.keys(requirements).map((id,i)=>({id,model:'Latitude',manufacturer:'Dell',
+  serial:'serial-'+id,pallet:'IR-'+(551+i%3),location:'Workshop',history:[]}));
+ const operations=flow.init({jobs:Object.fromEntries(Object.entries(requirements).map(([id,parts])=>
+  [id,{assetId:id,status:'Inspected',parts,qc:{'Hardware retest':true}}]))});
+ return {items,operations,locations:['Workshop','Receiving']};
+}
+const confirm=(db,assetIds,reference='MD100241187-7')=>md.apply(db,{type:'confirmMicrodreamDispatch',reference,assetIds});
+test('Mixed pallets exclude outstanding parts, completed respray and unknown work',()=>{
+ const db=fixture(),before=structuredClone(db);
+ assert.deepEqual(db.items.map(a=>md.excluded(db.operations,a)),['','','Replacement parts still outstanding',
+  'No respray required','Refurbishment requirements unknown','Respray already complete','Replacement parts still outstanding']);
+ assert.equal(confirm(db,['A','C']).ok,false);
+ assert.equal(confirm(db,['A','A']).ok,false);
+ assert.deepEqual(db,before);
+ const sent=confirm(db,['A','B']);assert.equal(sent.ok,true,sent.error);
+ assert.equal(confirm(db,['A'],'MD-2').ok,false);
+ assert.deepEqual(db.items.slice(2),before.items.slice(2));
+ assert.deepEqual(db.items.map(a=>a.pallet),before.items.map(a=>a.pallet));
+ assert.deepEqual(db.items.slice(0,2).map(a=>a.location),['Microdream','Microdream']);
+ const document=docs.forDispatch(sent.dispatch);
+ assert.equal(document.total,2);assert.equal(document.jobRef,'MD100241187-7');
+ assert.match(docs.markup(document),/Job Details \/ Delivery Note/);
+ assert.match(docs.manifestMarkup(sent.dispatch),/serial-B/);
+ assert.doesNotMatch(docs.manifestMarkup(sent.dispatch),/serial-C/);
+});
+test('Partial return and inspection preserve recorded origin, parts and QA',()=>{
+ const db=fixture();let r=confirm(db,['A','B']);
+ const snapshot=docs.forDispatch(r.dispatch);
+ const action=(type,assetIds,more={})=>md.apply(db,{type,assetIds,dispatchId:r.dispatch.id,expectedUpdatedAt:r.dispatch.updatedAt,...more});
+ r=action('returnMicrodreamAssets',['B'],{destination:'Receiving'});assert.equal(r.ok,true,r.error);
+ assert.equal(r.dispatch.status,'Partially returned');
+ const view=inventory.index(db.operations);
+ assert.equal(view.get('A').resprayStatus,'Sent for Respray');
+ assert.equal(view.get('B').resprayStatus,'Respray Returned');
+ assert.equal(db.items[1].location,'Receiving');
+ assert.equal(action('inspectMicrodreamAssets',['B']).ok,false);
+ r=action('inspectMicrodreamAssets',['B'],{confirmChecked:true});assert.equal(r.ok,true,r.error);
+ assert.equal(db.operations.jobs.B.parts[0].fitted,1);
+ assert.deepEqual(db.operations.jobs.B.parts[1],part('Battery',1));
+ assert.deepEqual(db.operations.jobs.B.qc,{'Hardware retest':true});
+ r=action('returnMicrodreamAssets',['A']);assert.equal(r.ok,true,r.error);
+ assert.equal(db.items[0].location,'Workshop');
+ r=action('inspectMicrodreamAssets',['A'],{confirmChecked:true});assert.equal(r.ok,true,r.error);
+ assert.equal(r.dispatch.status,'Completed');
+ assert.deepEqual(docs.forDispatch(r.dispatch),snapshot);
+ assert.equal(r.dispatch.events.length,5);
+});

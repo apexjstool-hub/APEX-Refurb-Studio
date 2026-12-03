@@ -30,10 +30,10 @@ document.addEventListener('input',event=>{
 });
 window.renderMicrodreamDocument=async (input,options={})=>{
  currentDocument=structuredClone(input);window.microdreamReady=false;
- document.getElementById('microdreamDocument').innerHTML=window.ApexMicrodreamDocuments.markup(currentDocument,options);
+ document.getElementById('microdreamDocument').innerHTML=options.manifest?window.ApexMicrodreamDocuments.manifestMarkup(options.manifest):window.ApexMicrodreamDocuments.markup(currentDocument,options);
  window.setMicrodreamEditing(!!options.editable);
  await document.fonts.ready;
  await Promise.all([...document.images].map(img=>img.decode()));
  fit();window.microdreamReady=true;return true;
 };
-window.addEventListener('message',event=>{if(event.source!==parent||event.data?.type!=='apex-microdream-preview')return;window.renderMicrodreamDocument(event.data.document).catch(e=>{window.microdreamPreviewError=e.message;});});
+window.addEventListener('message',event=>{if(event.source!==parent||event.data?.type!=='apex-microdream-preview')return;window.renderMicrodreamDocument(event.data.document,{manifest:event.data.manifest}).catch(e=>{window.microdreamPreviewError=e.message;});});

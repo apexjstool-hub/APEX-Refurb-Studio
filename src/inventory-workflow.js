@@ -38,12 +38,13 @@
   // Only the exact IDs snapshotted at dispatch inherit its respray stage.
   for(const shipment of workflow.resprayPallets||[])for(const item of shipment.manifest||[]){
    const row=result.get(item.assetId);if(!row||row.resprayStatus)continue;
-   if(shipment.status==='Dispatched'&&row.sprayOutstanding)row.resprayStatus='Sent for Respray';
-   if(shipment.status==='Returned'&&row.sprayOutstanding)row.resprayStatus='Respray Returned';
-   if(shipment.status==='Completed'&&!row.sprayOutstanding)row.resprayStatus='Respray Completed';
-   if(row.key==='respray'&&row.resprayStatus&&shipment.status!=='Completed'){
-    row.stage=row.resprayStatus;row.key=shipment.status==='Dispatched'?'respray-sent':'respray-returned';
-    row.next=shipment.status==='Dispatched'?'Await Microdream pallet return':'Inspect and complete respray';
+   const stage=shipment.dispatchVersion===2?(item.inspectedAt?'Completed':item.returnedAt?'Returned':'Dispatched'):shipment.status;
+   if(stage==='Dispatched'&&row.sprayOutstanding)row.resprayStatus='Sent for Respray';
+   if(stage==='Returned'&&row.sprayOutstanding)row.resprayStatus='Respray Returned';
+   if(stage==='Completed'&&!row.sprayOutstanding)row.resprayStatus='Respray Completed';
+   if(row.key==='respray'&&row.resprayStatus&&stage!=='Completed'){
+    row.stage=row.resprayStatus;row.key=stage==='Dispatched'?'respray-sent':'respray-returned';
+    row.next=stage==='Dispatched'?'Await Microdream pallet return':'Inspect and complete respray';
    }
   }
   for(const row of result.values())if(!row.resprayStatus){

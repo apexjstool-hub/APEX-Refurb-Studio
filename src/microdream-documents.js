@@ -23,6 +23,20 @@
   const rows=[...groups.values()].sort((a,b)=>a.model.localeCompare(b.model,'en-GB',{numeric:true})||a.type.localeCompare(b.type,'en-GB'));
   return {jobRef,palletNames:selected.map(p=>p.name),total:assets.length,rows,fingerprint:JSON.stringify([selected.map(p=>[p.name,p.storageLocation]),fingerprint,assignments.map(x=>[x.palletName,x.reference,x.assetIds])])};
  }
+ function forDispatch(dispatch){
+  const name=dispatch.palletName;
+  return select({
+   pallets:[{name,storageLocation:'Microdream'}],
+   resprayAssignments:[{palletName:name,reference:dispatch.reference,assetIds:dispatch.manifest.map(m=>m.assetId)}],
+   items:dispatch.manifest.map(m=>({...m,id:m.assetId,pallet:m.originalPallet}))
+  },{palletNames:[name],jobRef:dispatch.reference});
+ }
+ function manifestMarkup(dispatch){
+  return '<section class="microdream-sheet"><h1>Dispatch Manifest</h1><p>Reference '+escape(dispatch.reference)+'</p>'+
+   '<table class="md-items"><thead><tr><th>Asset ID</th><th>Manufacturer</th><th>Model</th><th>Serial number</th><th>Original pallet</th><th>Required respray work</th></tr></thead><tbody>'+
+   dispatch.manifest.map(m=>'<tr>'+[m.assetId,m.manufacturer,m.model,m.serial,m.originalPallet,m.parts.map(p=>p.name).join(', ')].map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('')+
+   '</tbody></table></section>';
+ }
  const editableFields=['type','model','language','comment','quantity','received'];
  function editable(doc){return {jobRef:String(doc.jobRef??''),rows:doc.rows.map(r=>Object.fromEntries(editableFields.map(k=>[k,String(r[k]??'')])))};}
  function line(value,label,limit,required=false){
@@ -51,6 +65,6 @@
    return '<section class="microdream-sheet"><header class="md-header"><div class="md-delivery"><img alt="MicroDream Certified Refurbished" src="'+template.logo+'"><div><b>Delivery address:</b><br>'+address(template.delivery)+'</div></div><div><b>Job Ref #</b><p class="md-job-ref"'+(options.editable?' data-md-field="jobRef"':'')+'>'+escape(doc.jobRef)+'</p></div><div><b>Customer billing address:</b><br>'+address(template.billing)+'</div><div><b>Delivery address (if different from billing):</b></div></header><h1>Job Details / Delivery Note</h1><table class="md-items"><colgroup><col class="md-type"><col class="md-model"><col class="md-language"><col class="md-comment"><col class="md-qty"><col class="md-qty"></colgroup><thead><tr><th>Type</th><th>Model</th><th>Language to Reprint<span class="md-star">*</span></th><th>Comment</th><th>QTY Sent</th><th>QTY Received</th></tr></thead><tbody>'+rows.map(r=>{const n=doc.rows.indexOf(r);return '<tr class="md-model-row"><td><strong>'+cell(r.type,'type',n)+'</strong></td><td>'+cell(r.model,'model',n)+'</td><td>'+cell(r.language??'Reprint UK','language',n)+'</td><td>'+cell(r.comment??'Full respray','comment',n)+'</td><td class="md-number">'+cell(r.quantity,'quantity',n)+'</td><td>'+cell(r.received??'','received',n)+'</td></tr>';}).join('')+Array.from({length:blanks},()=>'<tr class="md-blank"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>').join('')+'</tbody></table><div class="md-signature"><p><b>Signed:</b></p><p><b>Date:</b></p></div><footer><p><span class="md-star">*</span> Apply for keyboards only</p>'+(chunks.length>1?'<small>Page '+(i+1)+' of '+chunks.length+'</small>':'')+'</footer></section>';
   }).join('');
  }
- return {isLocation,select,markup,pages,editable,applyEdits};
+ return {isLocation,select,forDispatch,manifestMarkup,markup,pages,editable,applyEdits};
 });
 
