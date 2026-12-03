@@ -198,7 +198,7 @@ async function refresh(silent=false){
    lastHubVersion=Number.isSafeInteger(r.version)?r.version:null;
    lastFullRefreshAt=Date.now();
    if(syncMode==='cloud'){cloudRefreshFailed=false;cloudLastRefresh=Date.now();}
-   render();updateAssetPalletLocation();updateConnection(true);
+   render();updateAssetPalletReference();updateConnection(true);
   }else{lastHubVersion=null;if(syncMode==='cloud')cloudRefreshFailed=true;updateConnection(false);if(!silent)notify(r.error);}
  }catch(e){lastHubVersion=null;if(syncMode==='cloud')cloudRefreshFailed=true;updateConnection(false);if(!silent)notify(e.message||'Inventory refresh failed');}
  finally{syncBusy=false;}
@@ -272,14 +272,14 @@ function openAsset(id=''){
  updateAssetOverview();
 }
 function readAsset(){const f=Object.fromEntries(new FormData($('assetEditor')));f.id=String(f.id||'').trim().toUpperCase();f.inspection={cosmetic:f.cosmetic,functional:f.functional,battery:f.battery};return f;}
-function updateAssetPalletLocation(){
+function updateAssetPalletReference(){
  if(currentPage!=='asset')return;
- const input=$('editPalletLocation');
+ const input=$('editPalletReference');
  if(!input)return;
- const asset=activeAssetId?findAssetForDetails(activeAssetId):{location:$('editLocation').value};
- input.value=asset?(window.ApexDispatchStatus?.palletLocation(asset,window.ApexWorkflowSnapshot)||asset.location):'';
+ const asset=findAssetForDetails(activeAssetId);
+ input.value=window.ApexDispatchStatus?.palletReference(asset,window.ApexWorkflowSnapshot)||'';
 }
-function updateAssetOverview(){if(currentPage!=='asset')return;updateAssetPalletLocation();const a=readAsset();const name=deviceName(a),suggested=core.assess(a.inspection),saved=findAssetForDetails(activeAssetId),assignedGrade=window.ApexDeviceSummary.grade(a,suggested),work=window.ApexDeviceSummary.process({...saved,...a,refurbishment:saved?.refurbishment},window.ApexWorkflowSnapshot);
+function updateAssetOverview(){if(currentPage!=='asset')return;updateAssetPalletReference();const a=readAsset();const name=deviceName(a),suggested=core.assess(a.inspection),saved=findAssetForDetails(activeAssetId),assignedGrade=window.ApexDeviceSummary.grade(a,suggested),work=window.ApexDeviceSummary.process({...saved,...a,refurbishment:saved?.refurbishment},window.ApexWorkflowSnapshot);
  window.ApexGradeProjectionUI?.render({...saved,...a,refurbishment:saved?.refurbishment},window.ApexWorkflowSnapshot,{loading:!!activeAssetId&&!window.ApexWorkflowSnapshot});
  $('assetSummary').innerHTML=window.ApexDeviceSummary.card(a,work,assignedGrade,html,name);
  const printButton=$('assetPrintLabel');

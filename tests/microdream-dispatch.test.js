@@ -77,27 +77,29 @@ test('Reference saves eligible assets before dispatch and reopens edited paperwo
  assert.equal(reopened.reports[0].document.rows[0].comment,'Custom respray note');
 });
 
-test('Pallet Location projects the active reference across restart and individual returns',()=>{
- const {palletLocation}=require('../src/dispatch-status-v4116');
+test('Pallet Reference projects the active reference across restart and individual returns',()=>{
+ const {palletReference}=require('../src/dispatch-status-v4116');
  const db=fixture();
- assert.equal(palletLocation(db.items[0],db.operations),'Workshop');
+ assert.equal(palletReference(db.items[0],db.operations),'');
  const sent=confirm(db,['A','B']);
  assert.equal(sent.ok,true,sent.error);
  const restarted=JSON.parse(JSON.stringify(db));
  const first=restarted.items[0],second=restarted.items[1];
  assert.equal(first.pallet,'IR-551');
  assert.equal(first.location,'Microdream');
- assert.equal(palletLocation(first,restarted.operations),'MD100241187-7');
+ assert.equal(palletReference(first,restarted.operations),'MD100241187-7');
  const returned=md.apply(restarted,{type:'returnMicrodreamAssets',dispatchId:sent.dispatch.id,
   expectedUpdatedAt:sent.dispatch.updatedAt,assetIds:['A'],destination:'Receiving'});
  assert.equal(returned.ok,true,returned.error);
  assert.equal(first.pallet,'IR-551');
- assert.equal(palletLocation(first,restarted.operations),'Receiving');
- assert.equal(palletLocation(second,restarted.operations),'MD100241187-7');
+ assert.equal(first.location,'Receiving');
+ assert.equal(palletReference(first,restarted.operations),'');
+ assert.equal(palletReference(second,restarted.operations),'MD100241187-7');
  assert(first.history.some(event=>event.detail.includes('MD100241187-7')));
- assert.equal(palletLocation({...first,location:'Microdream'},restarted.operations),'Microdream');
+ assert.equal(palletReference({...first,location:'Microdream'},restarted.operations),'');
  const remaining=md.apply(restarted,{type:'returnMicrodreamAssets',dispatchId:sent.dispatch.id,
   expectedUpdatedAt:returned.dispatch.updatedAt,assetIds:['B']});
  assert.equal(remaining.ok,true,remaining.error);
- assert.equal(palletLocation(second,restarted.operations),'Workshop');
+ assert.equal(second.location,'Workshop');
+ assert.equal(palletReference(second,restarted.operations),'');
 });
