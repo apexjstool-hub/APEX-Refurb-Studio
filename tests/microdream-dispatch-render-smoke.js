@@ -60,6 +60,10 @@ app.whenReady().then(async()=>{
   }
   const preview=find('#mdSimplePreview').textContent;
   const assetTable=[...find('.md-inventory-table tbody').rows].map(row=>[row.cells[0].textContent,row.cells[1].textContent,row.cells[2].querySelector('.md-pallet-cell > span').textContent]);
+  const frame=find('.md-inventory-frame');
+  container.style.width='640px';
+  const fits=frame.querySelector('table').getBoundingClientRect().width<=frame.clientWidth+1;
+  container.style.width='';
   const headers=[...find('.md-inventory-table thead tr').cells].map(cell=>cell.textContent);
   const removeLabels=[...find('.md-inventory-table tbody').querySelectorAll('[data-md-action="remove"]')].map(el=>el.getAttribute('aria-label'));
   click('paper');await wait();
@@ -67,7 +71,7 @@ app.whenReady().then(async()=>{
   const active=find('#mdSimpleReferences').textContent;
   const reference=find('#mdActiveReference').textContent;
   click('history');const history=find('#mdSimpleReferences').textContent;
-  return {themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels};
+  return {themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
  assert.match(results.locationSummary,/1 added · 1 already included · 1 skipped/);
@@ -75,6 +79,7 @@ app.whenReady().then(async()=>{
  assert.deepEqual(results.sent.map(c=>c.assetIds),[[],['A'],['A','C'],['A','C','D']]);
  assert(results.sent.every(c=>c.type==='saveResprayAssignment'&&c.referenceWorkspace));
  assert.equal(results.reference,'MD-123');
+ assert.equal(results.fits,true);
  assert.deepEqual(results.headers,['Asset ID','Model','Original pallet']);
  assert.deepEqual(results.assetTable,[['A','Latitude','IR-551'],['C','Latitude','IR-552'],['D','Latitude','IR-553']]);
  assert.deepEqual(results.removeLabels,['Remove asset A from this reference','Remove asset C from this reference','Remove asset D from this reference']);

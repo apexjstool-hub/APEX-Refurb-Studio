@@ -137,7 +137,7 @@
 .md-reference-header h3{margin:0}
 .md-scan-result,.md-reference-count{margin:8px 0;color:var(--muted)}
 .md-inventory-frame{border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.md-inventory-frame .md-inventory-table{width:100%;min-width:0;table-layout:fixed}
+.md-inventory-frame .md-inventory-table{width:100%;min-width:0!important;table-layout:fixed}
 .md-inventory-frame .md-inventory-table th,.md-inventory-frame .md-inventory-table td{padding:8px 12px;white-space:normal;overflow-wrap:anywhere}
 .md-inventory-table th:first-child{width:22%}
 .md-inventory-table th:last-child{width:32%}
