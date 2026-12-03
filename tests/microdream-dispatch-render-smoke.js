@@ -21,7 +21,7 @@ app.whenReady().then(async()=>{
   await window.webContents.executeJavaScript(fs.readFileSync(path.join(root,script),'utf8'));
  const results=await window.webContents.executeJavaScript('('+(async()=>{
   const wait=()=>new Promise(resolve=>setTimeout(resolve,100));
-  const asset=(id,pallet)=>({id,pallet,manufacturer:'Dell',model:'Latitude',serial:'DEMO-'+id});
+  const asset=(id,pallet)=>({id,pallet,manufacturer:'Dell',model:'Latitude',processor:'Core i5',ram:'16 GB',storage:'512 GB SSD',serial:'DEMO-'+id});
   const part=(name)=>({id:name,name,qty:1,fitted:0});
   const items=[{...asset('A','IR-551'),location:'LT RESPRAY'},{...asset('B','IR-551'),location:'LT Respray'},{...asset('C','IR-552'),location:'LT Respray'},asset('D','IR-553')];
   const jobs={A:{parts:[part('Respray')]},B:{parts:[part('Respray'),part('Battery')]},C:{parts:[part('Respray')]},D:{parts:[part('Respray')]}};
@@ -59,12 +59,13 @@ app.whenReady().then(async()=>{
    if(scan==='lt   Respray')locationSummary=find('#mdSimplePreview').textContent;
   }
   const preview=find('#mdSimplePreview').textContent;
+  const assetTable=[...find('.md-inventory-table tbody').rows].map(row=>[...row.cells].slice(0,4).map(cell=>cell.textContent));
   click('paper');await wait();
   const count=find('#mdOverviewCount').textContent;
   const active=find('#mdSimpleReferences').textContent;
   const reference=find('#mdActiveReference').textContent;
   click('history');const history=find('#mdSimpleReferences').textContent;
-  return {themes,preview,sent,paperwork,locationSummary,reference,count,active,history};
+  return {themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
  assert.match(results.locationSummary,/1 added · 1 already included · 1 skipped/);
@@ -72,6 +73,8 @@ app.whenReady().then(async()=>{
  assert.deepEqual(results.sent.map(c=>c.assetIds),[[],['A'],['A','C'],['A','C','D']]);
  assert(results.sent.every(c=>c.type==='saveResprayAssignment'&&c.referenceWorkspace));
  assert.equal(results.reference,'MD-123');
+ assert.deepEqual(results.assetTable,[['A','Latitude','Core i5 · 16 GB · 512 GB SSD','IR-551'],
+  ['C','Latitude','Core i5 · 16 GB · 512 GB SSD','IR-552'],['D','Latitude','Core i5 · 16 GB · 512 GB SSD','IR-553']]);
  assert.equal(results.count,'2 active references · 4 devices');
  assert.match(results.active,/PARTIAL/);
  assert.doesNotMatch(results.active,/RETURNED/);

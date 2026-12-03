@@ -44,22 +44,31 @@
   const status=msg=>{find('#mdSimpleMessage').textContent=msg;};
   const draft=()=>state?.resprayAssignments.find(r=>same(r.palletName,'REF:'+reference));
   const asset=id=>assets.find(a=>a.id===id);
+  function assetTable(rows,editable=false){
+   if(!rows.length)return '<p class="md-reference-empty">Scan to add devices to this reference.</p>';
+   return '<div class="pl-scroll"><table class="asset-table md-inventory-table"><thead><tr><th>Asset ID</th><th>Model</th><th>Specs</th><th>Pallet</th>'+(editable?'<th>Actions</th>':'')+'</tr></thead><tbody>'+
+    rows.map(({id,model,pallet,inventory})=>{
+     const memory=[inventory?.ram,inventory?.ramType].filter(Boolean).join(' ');
+     const specs=[inventory?.processor,memory,inventory?.storage,inventory?.gpu].filter(Boolean).join(' · ');
+     return '<tr><td>'+(inventory?'<button type="button" class="asset-link" data-md-action="open-asset" data-id="'+esc(id)+'">'+esc(id)+'</button>':esc(id))+
+      '</td><td>'+esc(model||'—')+'</td><td>'+esc(specs||'—')+'</td><td>'+esc(pallet||'Unassigned')+'</td>'+
+      (editable?'<td><button type="button" class="secondary" data-md-action="remove" data-id="'+esc(id)+'" aria-label="Remove asset '+esc(id)+' from this reference">Remove</button></td>':'')+'</tr>';
+    }).join('')+'</tbody></table></div>';
+  }
   function draw(){
    const r=draft();
    find('#mdDispatchDraft').hidden=!r;
    if(!r)return;
    find('#mdActiveReference').textContent=r.reference;
-   const grouped=new Map();
-   for(const id of r.assetIds){
-    const pallet=asset(id)?.pallet||'Unassigned';
-    if(!grouped.has(pallet))grouped.set(pallet,[]);
-    grouped.get(pallet).push(id);
-   }
-   find('#mdSimplePreview').innerHTML='<p role="status">'+esc(scanNote)+'</p><p>'+r.assetIds.length+' assets · '+grouped.size+' source pallets</p>'+
-    [...grouped].map(([pallet,ids])=>'<details><summary>'+esc(pallet)+' · '+ids.length+' assets</summary><div class="md-simple-rows">'+ids.map(id=>
-    '<div class="md-reference-asset"><span>'+esc(id)+' · '+esc(asset(id)?.model||'Unavailable')+'</span><button type="button" class="secondary" data-md-action="remove" data-id="'+esc(id)+'">Remove</button></div>'
-    ).join('')+'</div></details>').join('')+
-    (r.assetIds.length?'<div class="md-reference-actions">'+button('Generate editable paperwork','paper','primary')+' '+button('Mark as dispatched','review')+'</div>':'');
+   const rows=r.assetIds.map(id=>{
+    const inventory=asset(id);
+    return {id,inventory,model:inventory?.model,pallet:inventory?.pallet};
+   });
+   const pallets=new Set(rows.map(row=>row.pallet).filter(Boolean)).size;
+   const label=(count,noun)=>count+' '+noun+(count===1?'':'s');
+   find('#mdSimplePreview').innerHTML=(scanNote?'<p role="status">'+esc(scanNote)+'</p>':'')+
+    '<p>'+label(rows.length,'asset')+' · '+label(pallets,'source pallet')+'</p>'+assetTable(rows,true)+
+    (rows.length?'<div class="md-reference-actions">'+button('Generate editable paperwork','paper','primary')+' '+button('Mark as dispatched','review')+'</div>':'');
   }
   async function saveReference(name,assetIds,existing){
    const result=await api.workflowAction({type:'saveResprayAssignment',referenceWorkspace:true,
@@ -189,6 +198,15 @@
    if(action==='View Paperwork'||action==='Reprint Paperwork'){editablePaperwork(r.reference);return;}
    if(action==='Dispatch Manifest'){paperwork(r);return;}
    if(action==='Manage Returns'){returns(r);return;}
+   if(action==='View Assets'){
+    const rows=r.manifest.map(m=>({id:m.assetId,model:m.model,pallet:m.originalPallet,inventory:asset(m.assetId)}));
+    modal('Assets · '+r.reference,assetTable(rows),host=>{
+     host.querySelectorAll('[data-md-action="open-asset"]').forEach(el=>el.onclick=()=>{
+      closeModal();window.openAsset?.(el.dataset.id);
+     });
+    });
+    return;
+   }
    if(action==='Record Cost'){
     modal('Recorded cost · '+r.reference,'<label>Cost in GBP <input type="number" min="0" step="0.01" value="'+(r.costPence===undefined?'':r.costPence/100)+'"></label> '+button('Save cost','cost','primary')+'<p role="status"></p>',host=>{
      host.querySelector('[data-md-action="cost"]').onclick=()=>change({type:'recordMicrodreamCost',dispatchId:r.id,expectedUpdatedAt:r.updatedAt,cost:host.querySelector('input').value},()=>queueMicrotask(refresh));
@@ -251,6 +269,7 @@
    if(action==='active'||action==='history'){tab=action;if(tab==='history')reference='';draw();references();}
    if(action==='review')review();
    if(action==='paper')editablePaperwork(reference);
+   if(action==='open-asset')window.openAsset?.(control.dataset.id);
    if(action==='load-draft'){
     const stored=state.resprayAssignments.find(r=>r.id===control.dataset.record);
     if(!stored)return;

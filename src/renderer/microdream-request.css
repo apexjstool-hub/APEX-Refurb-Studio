@@ -131,3 +131,6 @@
 .md-reference-empty{color:var(--muted);margin:12px 0}
 #mdDispatchDraft{margin-top:14px;padding:0 12px 12px;border:1px solid var(--line);border-radius:8px}
 .pl-md-count-caption{display:block;margin-top:4px;color:var(--muted);white-space:nowrap}
+
+.md-inventory-table td:first-child,.md-inventory-table td:nth-child(4),.md-inventory-table td:last-child{white-space:nowrap}
+.md-inventory-table .asset-link{padding:0}
