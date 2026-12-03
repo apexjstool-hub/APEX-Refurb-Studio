@@ -119,3 +119,15 @@
 .md-reference-form input{width:100%;min-height:42px}
 .md-reference-form button{justify-self:start}
 #mdDispatchDraft[hidden]{display:none}
+
+#mdSimpleCentre .md-simple-head{padding-bottom:12px}
+#mdSimpleCentre .md-simple-head h1{margin:0;font-size:24px}
+#mdOverviewCount{margin:4px 0 0;color:var(--muted)}
+.md-reference-tabs{display:flex;gap:8px;margin:12px 0}
+.md-reference-tabs button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.md-reference-list th[scope="row"]{text-align:left}
+.md-reference-list select{min-width:100px}
+.md-reference-status{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap}
+.md-reference-empty{color:var(--muted);margin:12px 0}
+#mdDispatchDraft{margin-top:14px;padding:0 12px 12px;border:1px solid var(--line);border-radius:8px}
+.pl-md-count-caption{display:block;margin-top:4px;color:var(--muted);white-space:nowrap}

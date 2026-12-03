@@ -4,7 +4,7 @@
  const host=$('palletLocationsContent');if(!host)return;
  let viewed=null,query='';const jobSelection=new Set();
  let openMenu=null;
- let exportingParts=false;
+ let exportingParts=false,mdCountRevision=0;
  function closeActions(){
   if(!openMenu)return;
   const {popup,wrap,toggle}=openMenu;
@@ -34,7 +34,7 @@
   const devicesAt=name=>at(name).reduce((total,p)=>total+devicesFor(p),0);
   const totalDevices=pallets().reduce((total,p)=>total+devicesFor(p),0);
   const summary='<div class="pl-overview" aria-label="Pallet storage overview">'+[['Storage locations',locations.length],['Total pallets',pallets().length],['Pallets located',located],['Devices on pallets',totalDevices]].map(([label,value])=>'<div class="pl-metric"><span>'+html(label)+'</span><strong>'+value+'</strong></div>').join('')+'</div>';
-  host.innerHTML=`${summary}${ready()?'':'<div class="pl-notice" role="status">Pallet storage is not enabled on this connection yet. Update the shared hub, or apply the pallet-locations cloud migration.</div>'}<div class="section-panel pl-list"><div class="pl-list-heading management-toolbar"><div class="management-toolbar-title"><h3>Pallet locations</h3><span class="management-total">${names().length} ${names().length===1?'location':'locations'}</span></div><label class="pl-search-label"><span class="sr-only">Search locations</span><input type="search" id="plSearch" aria-label="Search pallet locations" placeholder="Search locations…" value="${html(query)}"></label><span class="pl-search-count" id="plResultCount" aria-live="polite"></span><button type="button" class="primary" id="plAddLocation" ${!ready()?'disabled':''}>＋ Add pallet location</button><button type="button" class="secondary" id="plMove" ${!ready()||!pallets().length?'disabled':''}>Move pallets</button></div><div class="pl-scroll"><table class="asset-table"><thead><tr><th>Location name</th><th>Pallets</th><th>Devices</th><th class="storage-actions-heading">Actions</th></tr></thead><tbody>${locations.map(n=>`<tr data-pl-location="${html(n)}"><td><strong>${html(n)}</strong></td><td><span class="pl-count">${at(n).length}</span></td><td><span class="pl-device-count">${devicesAt(n)}</span></td><td class="storage-actions-cell"><div class="storage-row-actions"><button type="button" class="secondary" data-pl-view="${html(n)}">${microdream(n)?'Open dispatch':'View pallets'}</button> ${microdream(n)?'':`<button type="button" class="secondary" data-pl-assign="${html(n)}" ${!ready()||!pallets().length?'disabled':''}>Move pallets here</button>`} <button type="button" class="secondary pl-delete-location" data-pl-delete="${html(n)}" ${!ready()||at(n).length?'disabled':''} title="${at(n).length?'Move the pallets out before deleting this location.':'Delete this empty pallet location'}">Delete location</button></div></td></tr>`).join('')||'<tr class="pl-no-locations"><td colspan="4" class="pl-empty">No pallet locations created yet. Use Add pallet location to get started.</td></tr>'}<tr data-pl-location="Unassigned pallets"><td>Unassigned pallets</td><td><span class="pl-count">${at('').length}</span></td><td><span class="pl-device-count">${devicesAt('')}</span></td><td class="storage-actions-cell"><div class="storage-row-actions"><button type="button" class="secondary" data-pl-view="">View pallets</button></div></td></tr></tbody></table><p id="plSearchEmpty" class="pl-empty pl-search-empty" hidden>No locations match this search.</p></div></div>`;
+  host.innerHTML=`${summary}${ready()?'':'<div class="pl-notice" role="status">Pallet storage is not enabled on this connection yet. Update the shared hub, or apply the pallet-locations cloud migration.</div>'}<div class="section-panel pl-list"><div class="pl-list-heading management-toolbar"><div class="management-toolbar-title"><h3>Pallet locations</h3><span class="management-total">${names().length} ${names().length===1?'location':'locations'}</span></div><label class="pl-search-label"><span class="sr-only">Search locations</span><input type="search" id="plSearch" aria-label="Search pallet locations" placeholder="Search locations…" value="${html(query)}"></label><span class="pl-search-count" id="plResultCount" aria-live="polite"></span><button type="button" class="primary" id="plAddLocation" ${!ready()?'disabled':''}>＋ Add pallet location</button><button type="button" class="secondary" id="plMove" ${!ready()||!pallets().length?'disabled':''}>Move pallets</button></div><div class="pl-scroll"><table class="asset-table"><thead><tr><th>Location name</th><th>Pallets</th><th>Devices</th><th class="storage-actions-heading">Actions</th></tr></thead><tbody>${locations.map(n=>`<tr data-pl-location="${html(n)}"><td><strong>${html(n)}</strong></td><td><span class="pl-count" ${microdream(n)?'data-md-overview-references':''}>${microdream(n)?'—':at(n).length}</span>${microdream(n)?'<small class="pl-md-count-caption">Active references</small>':''}</td><td><span class="pl-device-count" ${microdream(n)?'data-md-overview-devices':''}>${microdream(n)?'—':devicesAt(n)}</span></td><td class="storage-actions-cell"><div class="storage-row-actions"><button type="button" class="secondary" data-pl-view="${html(n)}">${microdream(n)?'Open dispatch':'View pallets'}</button> ${microdream(n)?'':`<button type="button" class="secondary" data-pl-assign="${html(n)}" ${!ready()||!pallets().length?'disabled':''}>Move pallets here</button>`} <button type="button" class="secondary pl-delete-location" data-pl-delete="${html(n)}" ${!ready()||at(n).length||microdream(n)?'disabled':''} title="${at(n).length?'Move the pallets out before deleting this location.':'Delete this empty pallet location'}">Delete location</button></div></td></tr>`).join('')||'<tr class="pl-no-locations"><td colspan="4" class="pl-empty">No pallet locations created yet. Use Add pallet location to get started.</td></tr>'}<tr data-pl-location="Unassigned pallets"><td>Unassigned pallets</td><td><span class="pl-count">${at('').length}</span></td><td><span class="pl-device-count">${devicesAt('')}</span></td><td class="storage-actions-cell"><div class="storage-row-actions"><button type="button" class="secondary" data-pl-view="">View pallets</button></div></td></tr></tbody></table><p id="plSearchEmpty" class="pl-empty pl-search-empty" hidden>No locations match this search.</p></div></div>`;
   const applySearch=()=>{
    const q=query.trim().toLocaleLowerCase();
    let shown=0;
@@ -49,7 +49,23 @@
   host.querySelectorAll('[data-pl-delete]').forEach(b=>b.onclick=()=>removeLocation(b.dataset.plDelete,b));
 
   $('plAddLocation').onclick=createLocation;
+  const mdCount=host.querySelector('[data-md-overview-references]');
+  if(mdCount&&window.ApexMicrodreamSimple&&api.workflow){
+   const revision=++mdCountRevision;
+   api.workflow().then(result=>{
+    if(mdCount.isConnected&&revision===mdCountRevision&&result.ok)updateMicrodreamCounts(window.ApexMicrodreamSimple.summary(result.workflow));
+   }).catch(()=>{if(mdCount.isConnected)mdCount.title='Could not load Microdream references';});
+  }
   window.ApexDeleteControls?.decorate(host);
+ }
+ function updateMicrodreamCounts(counts){
+  mdCountRevision++;
+  const refs=host.querySelector('[data-md-overview-references]'),devices=host.querySelector('[data-md-overview-devices]');
+  if(!refs||!devices)return;
+  refs.textContent=counts.references;devices.textContent=counts.devices;
+  const remove=refs.closest('tr').querySelector('[data-pl-delete]');
+  remove.disabled=!ready()||at(remove.dataset.plDelete).length>0||counts.references>0;
+  if(counts.references)remove.title='Finish active references before deleting this location.';
  }
  function createLocation(){window.ApexManagementUI.createLocation('pallet');}
 
@@ -131,7 +147,7 @@
   detail.querySelectorAll('[data-pl-remove-pallet]').forEach(b=>b.onclick=()=>window.ApexPalletPage.remove(b.dataset.plRemovePallet,b));
   window.ApexDeleteControls?.decorate(detail);
   if(showJobs){
-   window.ApexMicrodreamSimple?.mount(detail);
+   window.ApexMicrodreamSimple?.mount(detail,updateMicrodreamCounts);
    window.ApexPalletStatusPolish?.refresh();
   }
   if(currentPage==='palletLocationDetail')$('breadSub').textContent=viewed||'Unassigned pallets';

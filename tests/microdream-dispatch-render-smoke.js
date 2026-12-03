@@ -26,7 +26,10 @@ app.whenReady().then(async()=>{
   const items=[{...asset('A','IR-551'),location:'LT RESPRAY'},{...asset('B','IR-551'),location:'LT Respray'},{...asset('C','IR-552'),location:'LT Respray'},asset('D','IR-553')];
   const jobs={A:{parts:[part('Respray')]},B:{parts:[part('Respray'),part('Battery')]},C:{parts:[part('Respray')]},D:{parts:[part('Respray')]}};
   const sent=[];
-  const workflow={jobs,resprayAssignments:[],resprayPallets:[]};
+  const workflow={jobs,resprayAssignments:[],resprayPallets:[
+   {id:'partial',palletName:'REF:PARTIAL',reference:'PARTIAL',dispatchVersion:2,status:'Partially returned',manifest:[{assetId:'R1',returnedAt:'2026-12-03',originalPallet:'X1'},{assetId:'R2',originalPallet:'X1'}]},
+   {id:'returned',palletName:'REF:RETURNED',reference:'RETURNED',dispatchVersion:2,status:'Returned',manifest:[{assetId:'R3',returnedAt:'2026-12-03',originalPallet:'X2'}]}
+  ]};
   window.api={list:async()=>({ok:true,items}),workflow:async()=>({ok:true,workflow}),workflowAction:async command=>{
    sent.push(command);
    const assignment={id:'draft',palletName:command.palletName,reference:command.reference,
@@ -57,7 +60,11 @@ app.whenReady().then(async()=>{
   }
   const preview=find('#mdSimplePreview').textContent;
   click('paper');await wait();
-  return {themes,preview,sent,paperwork,locationSummary,reference:find('#mdActiveReference').textContent};
+  const count=find('#mdOverviewCount').textContent;
+  const active=find('#mdSimpleReferences').textContent;
+  const reference=find('#mdActiveReference').textContent;
+  click('history');const history=find('#mdSimpleReferences').textContent;
+  return {themes,preview,sent,paperwork,locationSummary,reference,count,active,history};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
  assert.match(results.locationSummary,/1 added · 1 already included · 1 skipped/);
@@ -65,6 +72,11 @@ app.whenReady().then(async()=>{
  assert.deepEqual(results.sent.map(c=>c.assetIds),[[],['A'],['A','C'],['A','C','D']]);
  assert(results.sent.every(c=>c.type==='saveResprayAssignment'&&c.referenceWorkspace));
  assert.equal(results.reference,'MD-123');
+ assert.equal(results.count,'2 active references · 4 devices');
+ assert.match(results.active,/PARTIAL/);
+ assert.doesNotMatch(results.active,/RETURNED/);
+ assert.match(results.history,/RETURNED/);
+ assert.doesNotMatch(results.history,/PARTIAL|MD-123/);
  assert.deepEqual(results.paperwork,['MD-123']);
  await window.webContents.executeJavaScript(`
   window.$=id=>document.getElementById(id);
@@ -81,6 +93,7 @@ app.whenReady().then(async()=>{
  const move=await window.webContents.executeJavaScript(`(async()=>{
   ApexPalletLocations.move();
   const search=$('plMoveSearch'),save=$('plSaveMove'),form=$('plMoveForm');
+  const overview=[...document.querySelectorAll('[data-md-overview-references],[data-md-overview-devices]')].map(el=>el.textContent);
   for(const scan of ['APEX PALLET IR-551','IR-551','IR-552']){
    search.value=scan;search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true}));
   }
@@ -90,9 +103,9 @@ app.whenReady().then(async()=>{
   form.elements.location.value='Receiving';form.elements.location.dispatchEvent(new Event('change'));
   const label=save.textContent;
   form.dispatchEvent(new Event('submit',{cancelable:true}));await new Promise(r=>setTimeout(r,50));
-  return {selected,disabledBeforeDestination,label,request:window.moveRequest};
+  return {selected,disabledBeforeDestination,label,overview,request:window.moveRequest};
  })()`);
- assert.deepEqual(move,{selected:['IR-551 ×','IR-552 ×'],disabledBeforeDestination:true,label:'Move 1 pallet',
+ assert.deepEqual(move,{selected:['IR-551 ×','IR-552 ×'],disabledBeforeDestination:true,label:'Move 1 pallet',overview:['2','4'],
   request:{names:['IR-551'],location:'Receiving',expected:[{name:'IR-551',location:'Workshop'}]}});
 
  console.log('Microdream dispatch renderer passed in light and dark themes.');
