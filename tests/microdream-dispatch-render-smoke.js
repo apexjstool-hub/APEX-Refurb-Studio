@@ -107,7 +107,14 @@ app.whenReady().then(async()=>{
   await new Promise(r=>setTimeout(r,50));
   const badges=[...document.querySelectorAll('[data-md-overview-references],[data-md-overview-devices]')];
   const overview=badges.map(el=>el.textContent);
-  const overviewAligned=Math.abs(badges[0].getBoundingClientRect().top-badges[1].getBoundingClientRect().top)<=1;
+  const layout=document.createElement('section');
+  layout.id='palletLocationsPage';
+  const table=badges[0].closest('table').cloneNode(true);
+  layout.append(table);document.body.append(layout);
+  const visibleBadges=[...layout.querySelectorAll('[data-md-overview-references],[data-md-overview-devices]')];
+  const [first,second]=visibleBadges.map(el=>el.getBoundingClientRect());
+  const overviewAligned=first.height>0&&second.height>0&&Math.abs(first.top-second.top)<=1;
+  layout.remove();
   for(const scan of ['APEX PALLET IR-551','IR-551','IR-552']){
    search.value=scan;search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true}));
   }
