@@ -70,6 +70,7 @@ app.whenReady().then(async()=>{
   window.currentPage='';window.setPage=()=>true;window.notify=()=>{};window.refresh=async()=>{};
   window.api.createPalletLocation=()=>{};
   window.api.movePallets=async input=>{window.moveRequest=input;return {ok:true,moved:input.names.length};};
+  void 0;
  `);
  await window.webContents.executeJavaScript(fs.readFileSync(path.join(root,'pallet-locations.js'),'utf8'));
  const move=await window.webContents.executeJavaScript(`(async()=>{
