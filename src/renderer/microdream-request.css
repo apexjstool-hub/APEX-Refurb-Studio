@@ -109,3 +109,13 @@
 #mdDispatchDraft details{margin:8px 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px}
 #mdDispatchDraft summary{cursor:pointer;font-weight:650;padding:5px 0}
 .md-dispatch-preview{display:block;width:100%;height:52vh;border:0}
+
+.md-reference-header,.md-reference-actions,.md-reference-asset{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.md-reference-header,.md-reference-asset{justify-content:space-between}
+.md-reference-header{margin:12px 0}
+.md-reference-actions{margin-top:16px}
+.md-reference-form{display:grid;gap:12px}
+.md-reference-form label{display:grid;gap:8px}
+.md-reference-form input{width:100%;min-height:42px}
+.md-reference-form button{justify-self:start}
+#mdDispatchDraft[hidden]{display:none}

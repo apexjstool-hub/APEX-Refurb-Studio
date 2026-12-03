@@ -54,3 +54,25 @@ test('Partial return and inspection preserve recorded origin, parts and QA',()=>
  assert.deepEqual(docs.forDispatch(r.dispatch),snapshot);
  assert.equal(r.dispatch.events.length,5);
 });
+
+test('Reference saves eligible assets before dispatch and reopens edited paperwork after dispatch',()=>{
+ const db=fixture(),reports=require('../src/microdream-reports');
+ const save=(assetIds,previous)=>flow.apply(db.operations,db.items,{type:'saveResprayAssignment',referenceWorkspace:true,
+  palletName:'REF:MD-TEST',reference:'MD-TEST',assetIds,expectedAssignmentId:previous?.id,expectedUpdatedAt:previous?.updatedAt});
+ const created=save([]);assert.equal(created.ok,true,created.error);db.operations=created.workflow;
+ assert.equal(save(['C'],created.assignment).ok,false);
+ const added=save(['B','A'],created.assignment);assert.equal(added.ok,true,added.error);db.operations=added.workflow;
+ const request={action:'create',referenceName:'MD-TEST'},first=reports.apply(db,request);
+ assert.equal(first.ok,true,first.error);
+ assert.equal(first.reports[0].document.total,2);
+ const report=first.reports[0],edit=docs.editable(report.document);
+ edit.rows[0].comment='Custom respray note';
+ assert.equal(reports.apply(db,{action:'update',id:report.id,expectedRevision:1,edits:edit}).ok,true);
+ assert.equal(md.apply(db,{type:'confirmMicrodreamDispatch',reference:'MD-TEST',assetIds:['B','A'],expectedAssignmentId:added.assignment.id,expectedUpdatedAt:'stale'}).ok,false);
+ assert.equal(db.items[0].location,'Workshop');
+ const sent=md.apply(db,{type:'confirmMicrodreamDispatch',reference:'MD-TEST',assetIds:['B','A'],expectedAssignmentId:added.assignment.id,expectedUpdatedAt:added.assignment.updatedAt});
+ assert.equal(sent.ok,true,sent.error);
+ const reopened=reports.apply(db,request);
+ assert.equal(reopened.reports[0].id,report.id);
+ assert.equal(reopened.reports[0].document.rows[0].comment,'Custom respray note');
+});

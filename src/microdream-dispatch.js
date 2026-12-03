@@ -45,6 +45,9 @@
      if(!/^[-A-Za-z0-9/._ ]{1,75}$/.test(reference))throw Error('Enter a valid Microdream reference.');
      if(manifestRows.some(r=>same(r.reference,reference)||same(r.palletName,'REF:'+reference)))throw Error('This reference already exists.');
      const draft=state.resprayAssignments.find(r=>same(r.palletName,'REF:'+reference));
+     if(command.expectedAssignmentId!==undefined&&(!draft||draft.id!==command.expectedAssignmentId||
+        draft.updatedAt!==command.expectedUpdatedAt||draft.assetIds.length!==ids.length||draft.assetIds.some((id,i)=>id!==ids[i])))
+      throw Error('Reference changed. Refresh before dispatching.');
      for(const asset of assets){
       const reason=excluded(state,asset,draft?.id);
       if(reason)throw Error(asset.id+': '+reason);

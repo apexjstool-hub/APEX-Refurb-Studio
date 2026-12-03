@@ -47,6 +47,11 @@ begin
    raise exception 'This reference already exists';
   end if;
   select x into draft from jsonb_array_elements(drafts) t(x) where lower(x->>'palletName')=lower('REF:'||ref);
+  if p_command ? 'expectedAssignmentId' and (
+   draft is null or draft->>'id' is distinct from p_command->>'expectedAssignmentId'
+   or draft->>'updatedAt' is distinct from p_command->>'expectedUpdatedAt'
+   or draft->'assetIds' is distinct from ids
+  ) then raise exception 'Reference changed. Refresh before dispatching'; end if;
   shipment := jsonb_build_object('id',gen_random_uuid(),'dispatchVersion',2,'palletName','REF:'||ref,
    'reference',ref,'status','Dispatched','dispatchedAt',at,'dispatchedBy',actor,'events','[]'::jsonb);
   manifest := '[]'::jsonb;

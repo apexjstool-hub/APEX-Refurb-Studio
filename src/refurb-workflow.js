@@ -115,10 +115,12 @@ function apply(state,assets,cmd,by='Administrator'){
   const existing=s.resprayAssignments.find(x=>String(x.palletName||'').toLowerCase()===key);
   if((existing?.id||null)!==(cmd.expectedAssignmentId||null)||String(existing?.updatedAt||'')!==String(cmd.expectedUpdatedAt||''))throw Error('Microdream assignment changed. Refresh before saving.');
   if(s.resprayPallets.some(x=>String(x.palletName||'').toLowerCase()===key&&['Dispatched','Returned'].includes(x.status)))throw Error('This pallet has already been dispatched. Finish the existing shipment first.');
+  if(cmd.referenceWorkspace&&s.resprayPallets.some(r=>require('./microdream-dispatch').same(r.palletName,pallet)||require('./microdream-dispatch').same(r.reference,reference)))throw Error('This reference has already been dispatched.');
   const ids=Array.isArray(cmd.assetIds)?cmd.assetIds.map(x=>clip(x,80).toUpperCase()):[];
   if(ids.length>300||new Set(ids).size!==ids.length)throw Error('Choose up to 300 different Asset IDs.');
   for(const assetId of ids){
    const asset=assets.find(a=>a.id===assetId&&!a.deletedAt),j=s.jobs[assetId];
+   if(cmd.referenceWorkspace){const reason=require('./microdream-dispatch').excluded(s,asset,existing?.id);if(reason)throw Error(assetId+': '+reason);}
    if(!asset||!j||['Completed','On Hold'].includes(j.status))throw Error('Asset '+assetId+' is not available for respray.');
    if(!j.parts.some(p=>isCosmetic(p.name)&&p.fitted<p.qty))throw Error('Asset '+assetId+' has no outstanding respray.');
    const occupied=s.resprayAssignments.some(x=>String(x.palletName||'').toLowerCase()!==key&&(x.assetIds||[]).includes(assetId));

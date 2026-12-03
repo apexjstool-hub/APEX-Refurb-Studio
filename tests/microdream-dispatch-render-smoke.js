@@ -29,11 +29,13 @@ app.whenReady().then(async()=>{
   const workflow={jobs,resprayAssignments:[],resprayPallets:[]};
   window.api={list:async()=>({ok:true,items}),workflow:async()=>({ok:true,workflow}),workflowAction:async command=>{
    sent.push(command);
-   const dispatch={id:'demo',palletName:'REF:'+command.reference,reference:command.reference,dispatchVersion:2,manifest:command.assetIds.map(id=>{
-    const a=items.find(x=>x.id===id);return {...a,assetId:id,originalPallet:a.pallet,parts:jobs[id].parts};
-   })};
-   return {ok:true,dispatch};
+   const assignment={id:'draft',palletName:command.palletName,reference:command.reference,
+    assetIds:command.assetIds,sourcePallets:['IR-551','IR-552'],updatedAt:String(sent.length)};
+   workflow.resprayAssignments=[assignment];
+   return {ok:true,assignment,workflow};
   }};
+  const paperwork=[];
+  window.ApexMicrodreamRequests={openReference:async reference=>{paperwork.push(reference);}};
   const modal=document.querySelector('#modalContent');
   window.showModal=(_title,_eyebrow,markup)=>{modal.innerHTML=markup;};
   window.closeModal=()=>{modal.innerHTML='';};
@@ -46,21 +48,21 @@ app.whenReady().then(async()=>{
    themes.push(getComputedStyle(find('#mdSimpleCentre')).backgroundColor);
   }
   click('new');
+  const ref=modal.querySelector('#mdSimpleReference');ref.value='MD-123';
+  modal.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));await wait();
   for(const scan of ['IR-551','IR-551','APEX ASSET C']){
-   find('#mdSimpleScan').value=scan;find('form').dispatchEvent(new Event('submit',{cancelable:true}));
+   find('#mdSimpleScan').value=scan;find('form').dispatchEvent(new Event('submit',{cancelable:true}));await wait();
   }
   const preview=find('#mdSimplePreview').textContent;
-  click('review');const ref=modal.querySelector('#mdSimpleReference');ref.value='MD-123';ref.dispatchEvent(new Event('input'));modal.querySelector('[data-md-action="confirm"]').click();
-  await wait();
-  const previewFrame=modal.querySelector('iframe');
-  return {themes,preview,sent,paperwork:previewFrame?.getAttribute('src'),documents:[...modal.querySelectorAll('option')].map(o=>o.textContent)};
+  click('paper');await wait();
+  return {themes,preview,sent,paperwork,reference:find('#mdActiveReference').textContent};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
- assert.match(results.preview,/2 eligible · 1 excluded · 2 selected/);
- assert.match(results.preview,/Replacement parts still outstanding/);
- assert.deepEqual(results.sent,[{type:'confirmMicrodreamDispatch',reference:'MD-123',assetIds:['A','C']}]);
- assert.equal(results.paperwork,'microdream-print-page.html');
- assert.deepEqual(results.documents,['Original Microdream paperwork','Dispatch manifest']);
+ assert.match(results.preview,/2 assets · 2 source pallets/);
+ assert.deepEqual(results.sent.map(c=>c.assetIds),[[],['A'],['A','C']]);
+ assert(results.sent.every(c=>c.type==='saveResprayAssignment'&&c.referenceWorkspace));
+ assert.equal(results.reference,'MD-123');
+ assert.deepEqual(results.paperwork,['MD-123']);
  await window.webContents.executeJavaScript(`
   window.$=id=>document.getElementById(id);
   window.html=value=>String(value??'');

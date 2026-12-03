@@ -45,6 +45,11 @@
   async function output(mode){if(busy||!current||dirty())return;busy=true;buttons();error.textContent='';try{const r=await api.printMicrodreamRequest({reportId:current.id,expectedRevision:current.revision,expectedFingerprint:current.document.fingerprint,mode});if(!root.isConnected)return;if(!r.ok&&!r.cancelled)error.textContent=r.error||'Unable to print report.';else if(r.ok)notify(mode==='pdf'?'Microdream PDF saved.':'Microdream report sent to printer.');}catch(e){if(root.isConnected)error.textContent=e.message;}finally{busy=false;if(root.isConnected)buttons();}}
   print.onclick=()=>output('print');pdf.onclick=()=>output('pdf');await load();
  }
- window.ApexMicrodreamRequests=Object.freeze({open,view});
+ async function openReference(reference){
+  const result=await api.microdreamReports({action:'create',referenceName:reference});
+  if(!result.ok)throw Error(result.error||'Could not generate paperwork.');
+  await preview(result.reports);
+ }
+ window.ApexMicrodreamRequests=Object.freeze({open,view,openReference});
 })();
 

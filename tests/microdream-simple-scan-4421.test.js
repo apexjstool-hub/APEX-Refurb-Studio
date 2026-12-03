@@ -15,7 +15,7 @@ const save=(state,ids,existing)=>flow.apply(state,assets,{type:'saveResprayAssig
 test('Dispatch Manager uses Pallet Locations and routes changes through the server',()=>{
  assert.match(markup,/microdream-simple-centre\.js/);
  assert.match(locations,/ApexMicrodreamSimple\?\.mount\(detail\)/);
- assert.match(ui,/Confirm Dispatch &amp; Generate Paperwork/);
+ assert.match(ui,/Generate editable paperwork/);
  assert.match(ui,/api\.workflowAction\(command\)/);
  assert.doesNotMatch(ui,/api\.(?:update|movePallets|moveAssets|bulkMove)\s*\(/);
 });
