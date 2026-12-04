@@ -17,7 +17,7 @@ app.whenReady().then(async()=>{
  fs.writeFileSync(fixture,html);
  window=new BrowserWindow({show:false,width:1280,height:900,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
  await window.loadFile(fixture);
- for(const script of ['../repair-work-type.js','../microdream-dispatch.js','../microdream-template.js','../microdream-documents.js','microdream-simple-centre.js'])
+ for(const script of ['../repair-work-type.js','../microdream-dispatch.js','../microdream-template.js','../microdream-documents.js','asset-label-qr.js','../assignment-documents.js','microdream-simple-centre.js'])
   await window.webContents.executeJavaScript(fs.readFileSync(path.join(root,script),'utf8'));
  const results=await window.webContents.executeJavaScript('('+(async()=>{
   const wait=()=>new Promise(resolve=>setTimeout(resolve,100));
@@ -27,14 +27,22 @@ app.whenReady().then(async()=>{
   const jobs={A:{parts:[part('Respray')]},B:{parts:[part('Respray'),part('Battery')]},C:{parts:[part('Respray')]},D:{parts:[part('Respray')]}};
   const sent=[],printJobs=[];
   const workflow={jobs,resprayAssignments:[],resprayPallets:[
-   {id:'partial',palletName:'REF:PARTIAL',reference:'PARTIAL RENAMED',referenceAliases:['PARTIAL'],dispatchVersion:2,status:'Partially returned',updatedAt:'revision-1',manifest:[{assetId:'R1',returnedAt:'2026-12-03',originalPallet:'X1'},{assetId:'R2',model:'Latitude',originalPallet:'X1'}]},
+   {id:'partial',palletName:'REF:PARTIAL',reference:'PARTIAL RENAMED',referenceAliases:['PARTIAL'],dispatchVersion:2,status:'Partially returned',updatedAt:'revision-1',manifest:[{assetId:'R1',model:'Latitude',parts:[],returnedAt:'2026-12-03',originalPallet:'X1'},{assetId:'R2',model:'Latitude',parts:[],originalPallet:'X1'}]},
    {id:'returned',palletName:'REF:RETURNED',reference:'RETURNED',dispatchVersion:2,status:'Returned',manifest:[{assetId:'R3',returnedAt:'2026-12-03',originalPallet:'X2'}]}
   ]};
-  window.api={listMicrodreamPrinters:async()=>({ok:true,printers:[{name:'ZDesigner ZD421',displayName:'Zebra'},{name:'Office A4',displayName:'Office A4'}]}),
+  window.api={microdreamReports:async()=>({ok:true,reports:[{id:'saved-report',revision:1,document:{fingerprint:'snapshot'}}]}),listMicrodreamPrinters:async()=>({ok:true,printers:[{name:'ZDesigner ZD421',displayName:'Zebra'},{name:'Office A4',displayName:'Office A4'}]}),
    printMicrodreamRequest:async input=>{printJobs.push(input);return {ok:true};},
    printAssignment:async input=>{printJobs.push(input);return {ok:true};},
    list:async()=>({ok:true,items}),workflow:async()=>({ok:true,workflow}),workflowAction:async command=>{
-   if(command.type==='confirmMicrodreamDispatch')return {ok:true,dispatch:{id:'zebra-batch',reference:command.reference}};
+   if(command.type==='confirmMicrodreamDispatch'){
+    const dispatch={id:'zebra-batch',palletName:'REF:'+command.reference,reference:command.reference,
+     dispatchVersion:2,status:'Dispatched',manifest:command.assetIds.map(assetId=>({assetId,model:'Latitude',parts:[]}))};
+    if(window.finishDispatch){
+     workflow.resprayAssignments=[];
+     workflow.resprayPallets.push(dispatch);
+    }
+    return {ok:true,dispatch};
+   }
    if(command.type==='undoMicrodreamDispatch'){
     window.undoCommand=command;
     workflow.resprayPallets=workflow.resprayPallets.filter(r=>r.id!==command.dispatchId);
@@ -78,7 +86,10 @@ app.whenReady().then(async()=>{
   container.style.width='';
   const headers=[...find('.md-inventory-table thead tr').cells].map(cell=>cell.textContent);
   const removeLabels=[...find('.md-inventory-table tbody').querySelectorAll('[data-md-action="remove"]')].map(el=>el.getAttribute('aria-label'));
-  click('paper');await wait();
+  click('draft-print');await wait();
+  const draftPrintOptions=[...modal.querySelector('select').options].map(option=>option.disabled);
+  modal.querySelector('[data-md-action="edit-paperwork"]').click();await wait();
+  click('leave');
   const count=find('#mdOverviewCount').textContent;
   const active=find('#mdSimpleReferences').textContent;
   const reference=find('#mdActiveReference').textContent;
@@ -91,8 +102,7 @@ app.whenReady().then(async()=>{
   click('active');
   const openReference=id=>find('[data-md-action="open-reference"][data-record="'+id+'"]').click();
   openReference('partial');
-  const partialActions=find('#mdReferenceDetail select');
-  const actionLayout={label:partialActions.getAttribute('aria-label'),options:[...partialActions.options].map(option=>option.textContent),listHidden:find('#mdSimpleReferences').hidden,rows:find('#mdReferenceDetail tbody').rows.length};
+  const actionLayout={listHidden:find('#mdSimpleReferences').hidden,rows:find('#mdReferenceDetail tbody').rows.length};
   const partialAllowsUndo=Boolean(find('[data-md-action="reference-undo"]'));
   click('back-references');
   workflow.resprayPallets.push({id:'undo-test',palletName:'REF:UNDO',reference:'UNDO',dispatchVersion:2,status:'Dispatched',
@@ -101,23 +111,32 @@ app.whenReady().then(async()=>{
   openReference('undo-test');
   click('reference-undo');
   modal.querySelector('[data-md-action="undo"]').click();await wait();
-  find('[data-md-action="load-draft"]').click();
-  click('review');modal.querySelector('[data-md-action="confirm"]').click();await wait();
+  if(find('#mdSimpleReferences').hidden)click('leave');
+  click('row-dispatch');modal.querySelector('[data-md-action="confirm"]').click();await wait();
   const noPrinter=await dispatchPrint(savedReport);
   const settings=document.querySelector('#mdPrinterSettings');
   settings.querySelector('[data-md-load-printers]').click();await wait();
   settings.querySelector('[name=labelPrinter]').value='ZDesigner ZD421';
   settings.querySelector('[name=paperworkPrinter]').value='Office A4';
   settings.querySelector('[data-md-save-printer]').click();
-  find('[data-md-action="load-draft"]').click();
-  click('review');modal.querySelector('[data-md-action="confirm"]').click();await wait();
+  if(find('#mdSimpleReferences').hidden)click('leave');
+  window.finishDispatch=true;
+  click('row-dispatch');modal.querySelector('[data-md-action="confirm"]').click();await wait();
+  const dispatchRow=find('[data-record="zebra-batch"]').closest('tr').textContent;
   const jobsBeforePrint=printJobs.length;await dispatchPrint(savedReport);
-  openReference('partial');
-  const printActions=find('#mdReferenceDetail select');
-  printActions.value='Labels';printActions.dispatchEvent(new Event('change'));
-  modal.querySelector('[data-md-action="2x1"]').click();await wait();
-  modal.querySelector('[data-md-action="a4"]').click();await wait();
-  return {printJobs,noPrinter,jobsBeforePrint,themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits,selectedReturns,returned:window.returnCommand,undo:window.undoCommand,partialAllowsUndo,actionLayout};
+  find('[data-md-action="row-print"][data-record="partial"]').click();await wait();
+  const picker=modal.querySelector('select'),print=modal.querySelector('[data-md-action="send-print"]');
+  const options=[...picker.options].map(option=>option.textContent);
+  print.click();await wait();
+  for(const type of ['2x1','a4']){
+   picker.value=type;picker.dispatchEvent(new Event('change'));await wait();
+   if(!modal.querySelector('iframe').srcdoc.includes('PARTIAL RENAMED'))throw Error('Return QR preview is missing the reference');
+   print.click();await wait();
+  }
+  picker.value='manifest';picker.dispatchEvent(new Event('change'));await wait();
+  print.click();await wait();
+  const manifestJob=printJobs.pop();
+  return {dispatchRow,manifestJob,printJobs,noPrinter,jobsBeforePrint,themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits,selectedReturns,returned:window.returnCommand,undo:window.undoCommand,partialAllowsUndo,actionLayout,options,draftPrintOptions};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
  assert.match(results.locationSummary,/1 added · 1 already included · 1 skipped/);
@@ -126,17 +145,25 @@ app.whenReady().then(async()=>{
  assert(results.sent.every(c=>c.type==='saveResprayAssignment'&&c.referenceWorkspace));
  assert.equal(results.reference,'MD-123');
  assert.equal(results.fits,true);
+ assert.match(results.dispatchRow,/MD-123Dispatched/);
+ assert.equal(results.manifestJob.dispatchId,'partial');
+ assert.equal(results.manifestJob.documentType,'manifest');
+ assert.equal(results.manifestJob.deviceName,'Office A4');
+ assert.equal(results.manifestJob.mode,'silent');
  assert.equal(results.jobsBeforePrint,0);
  assert.equal(results.noPrinter.ok,false);
  assert.match(results.noPrinter.error,/Set both printers/);
  assert.deepEqual(results.printJobs,[
   {reportId:'saved-report',expectedRevision:1,expectedFingerprint:'snapshot',mode:'silent',deviceName:'Office A4'},
   {kind:'microdream',name:'zebra-batch',document:'barcode',mode:'silent',size:'2x1',deviceName:'ZDesigner ZD421'},
+  {reportId:'saved-report',expectedRevision:1,expectedFingerprint:'snapshot',mode:'silent',deviceName:'Office A4'},
   {kind:'microdream',name:'partial',document:'barcode',mode:'silent',size:'2x1',deviceName:'ZDesigner ZD421'},
   {kind:'microdream',name:'partial',document:'barcode',mode:'silent',size:'a4',deviceName:'Office A4'}
  ]);
  assert.equal(results.partialAllowsUndo,false);
- assert.deepEqual(results.actionLayout,{label:'Actions for PARTIAL RENAMED',options:['Actions','Labels','Paperwork','Manifest'],listHidden:true,rows:2});
+ assert.deepEqual(results.actionLayout,{listHidden:true,rows:2});
+ assert.deepEqual(results.options,['Microdream paperwork','Manifest','Small Zebra label','Large A4 QR']);
+ assert.deepEqual(results.draftPrintOptions,[false,true,true,true]);
  assert.deepEqual(results.undo,{type:'undoMicrodreamDispatch',dispatchId:'undo-test',expectedUpdatedAt:'undo-revision'});
  assert.deepEqual(results.selectedReturns,['R2']);
  assert.deepEqual(results.returned,{type:'returnMicrodreamAssets',dispatchId:'partial',expectedUpdatedAt:'revision-1',assetIds:['R2'],destination:'',confirmChecked:false});

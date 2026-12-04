@@ -156,3 +156,9 @@
 #mdReferenceDetail .md-reference-actions{margin:0;align-items:center;gap:12px}
 #mdReferenceDetail .md-reference-actions summary{cursor:pointer}
 #mdReferenceDetail .md-reference-actions details button{margin-top:8px}
+.md-row-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.md-print-preview{margin-top:10px;padding:10px;background:var(--panel-soft,#e9eef4);border:1px solid var(--line);border-radius:8px;overflow:auto;text-align:center}
+.md-print-preview iframe{background:white;border:0}
+.md-label-preview{display:block;margin:0 auto;max-width:100%}
+.md-label-preview-2x1{width:calc(2in + 2px);height:calc(1in + 2px)}
+.md-label-preview-a4{width:210mm;height:calc(297mm + 2px);zoom:.42}

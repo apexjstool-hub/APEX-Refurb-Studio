@@ -16,7 +16,7 @@ async function output(input,parent,data,savedDocument){let rendered;
   if(typeof input.expectedFingerprint!=='string')throw Error('Create a preview before printing.');
   if(input.mode==='silent'){
    const printers=await parent.webContents.getPrintersAsync();
-   if(!input.reportId||!input.deviceName||!printers.some(printer=>printer.name===input.deviceName))
+   if(!(input.reportId||savedDocument&&input.dispatchId&&input.documentType==='manifest')||!input.deviceName||!printers.some(printer=>printer.name===input.deviceName))
     throw Error('The saved A4 printer is unavailable. Check Settings → Microdream Printing.');
   }
   rendered=await renderDocument(input,data,savedDocument);const win=rendered.window;
