@@ -43,8 +43,10 @@ test('Microdream thermal QR encodes the saved reference',()=>{
  const zxing=require('@zxing/library');
  const reference='MD100241187-7';
  const meta=docs.select({resprayPallets:[{id:'shipment',dispatchVersion:2,reference,manifest:[{assetId:'A'}]}]},'microdream','shipment');
- const html=docs.microdreamLabelDocument(meta);
- assert.match(html,/@page\{size:101\.6mm 50\.8mm/);
+ for(const [size,pageSize,qrSize] of [['2x1','50.8mm 25.4mm',20],['4x2','101.6mm 50.8mm',36],['a4','210mm 297mm',110]]){
+  const html=docs.microdreamLabelDocument(meta,size);
+  assert(html.includes('@page{size:'+pageSize+';'));
+  assert(html.includes('svg{width:'+qrSize+'mm'));
  assert.match(html,/MD100241187-7/);
  const modules=Number(html.match(/viewBox="0 0 (\d+) \d+"/)[1]);
  const scale=5,width=modules*scale,pixels=new Uint8ClampedArray(width*width).fill(255);
@@ -54,5 +56,6 @@ test('Microdream thermal QR encodes the saved reference',()=>{
  }
  const bitmap=new zxing.BinaryBitmap(new zxing.HybridBinarizer(new zxing.RGBLuminanceSource(pixels,width,width)));
  assert.equal(new zxing.QRCodeReader().decode(bitmap).getText(),'APEX-MD:'+reference);
+ }
  assert.throws(()=>docs.select({},'microdream','shipment'),/not found/i);
 });

@@ -34,13 +34,20 @@
   const [w,h]=sizes[size]||[];if(!w)throw Error('Invalid label size.');
   return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:"><title>'+esc(meta.name)+'</title><style>@page{size:'+w+'mm '+h+'mm;margin:0}*{box-sizing:border-box}html,body{margin:0;width:'+w+'mm;height:'+h+'mm;background:white;color:black;font-family:Arial,sans-serif}.assignment-label{width:'+w+'mm;height:'+h+'mm;padding:1.5mm 2mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6mm;overflow:hidden}.label-type{font-size:'+(h<30?'5.5':'9')+'pt;font-weight:bold;letter-spacing:.4pt}.label-name{font-size:'+(h<30?'8':'14')+'pt;font-weight:bold;line-height:1.1;text-align:center;max-width:100%;overflow-wrap:anywhere}.label-bars{line-height:0;flex:none}.label-bars svg{display:block;max-width:100%}.label-date{font-size:'+(h<30?'6':'9')+'pt;white-space:nowrap}.label-description{font-size:8pt;text-align:center;max-height:8mm;overflow:hidden}</style></head><body>'+labelMarkup(meta,size,dpi)+'</body></html>';
  }
- function microdreamLabelDocument(meta){
+ function microdreamLabelDocument(meta,size='4x2'){
+  const sheet=size==='a4',small=size==='2x1';
+  const dimensions=sheet?[210,297]:sizes[size];
+  if(!dimensions)throw Error('Choose a supported Microdream label size.');
+  const [w,h]=dimensions;
   const svg=qr.qrCodeSvg('APEX-MD:'+meta.name).replace('QR code containing device identity','QR code containing the Microdream reference');
+  const layout=sheet?'flex-direction:column;padding:22mm;gap:10mm;text-align:center':'padding:'+(small?'2mm':'4mm')+';gap:'+(small?'2mm':'4mm');
+  const qrSize=sheet?110:small?20:36;
+  const info='<section><div>MICRODREAM RETURN</div><strong>'+esc(meta.name)+'</strong><div>'+meta.assets.length+' devices</div></section>';
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`+
-   '<style>@page{size:101.6mm 50.8mm;margin:0}*{box-sizing:border-box}html,body{margin:0;width:101.6mm;height:50.8mm}'+
-   'main{width:100%;height:100%;display:flex;gap:4mm;align-items:center;padding:4mm;font:10pt Arial,sans-serif;color:#000;background:#fff}'+
-   'svg{width:36mm;height:36mm;flex:none}section{min-width:0}strong{display:block;margin:2mm 0;font-size:15pt;overflow-wrap:anywhere}</style></head>'+
-   '<body><main>'+svg+'<section>MICRODREAM RETURN<strong>'+esc(meta.name)+'</strong>'+meta.assets.length+' devices</section></main></body></html>';
+   '<title>Microdream Return · '+esc(meta.name)+'</title><style>@page{size:'+w+'mm '+h+'mm;margin:0}*{box-sizing:border-box}html,body{margin:0;width:'+w+'mm;height:'+h+'mm}'+
+   'main{width:100%;height:100%;display:flex;justify-content:center;align-items:center;'+layout+';font:'+(sheet?'19':small?'6':'10')+'pt Arial,sans-serif;color:#000;background:#fff}'+
+   'svg{width:'+qrSize+'mm;height:'+qrSize+'mm;flex:none}section{min-width:0}strong{display:block;margin:'+(small?'1':'2')+'mm 0;font-size:'+(sheet?'36':small?'8':'15')+'pt;overflow-wrap:anywhere}</style></head>'+
+   '<body><main>'+(sheet?info+svg:svg+info)+'</main></body></html>';
  }
  function a4BarcodeDocument(meta){
   if(meta.kind!=='pallet')throw Error('A4 pallet barcode printing is available for pallets only.');

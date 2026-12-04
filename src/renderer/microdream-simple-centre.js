@@ -172,11 +172,21 @@
    }catch(e){status(e.message);const hint=[...document.querySelectorAll('.modal-body [role="status"]')].at(-1);if(hint)hint.textContent=e.message;}
    finally{busy=false;}
   }
-  async function printReference(r){
-   try{
-    const result=await api.printAssignment({kind:'microdream',name:r.id,document:'barcode',mode:'print'});
-    if(!result.ok&&!result.cancelled)status(result.error||'Could not print the return label. Reprint it from Actions.');
-   }catch(e){status(e.message||'Could not print the return label.');}
+  function printReference(r){
+   modal('Print return QR · '+r.reference,'<form class="md-reference-form"><label>Print size<select name="size"><option value="2x1">2 × 1 inch asset label</option><option value="4x2" selected>4 × 2 inch label</option><option value="a4">A4 sheet · large QR</option></select></label><p role="status"></p><button class="primary">Print QR</button></form>',host=>{
+    const form=host.querySelector('form'),select=form.elements.size,hint=form.querySelector('[role="status"]'),submit=form.querySelector('button');
+    select.focus();
+    form.onsubmit=async e=>{
+     e.preventDefault();if(submit.disabled)return;
+     submit.disabled=true;hint.textContent='';
+     try{
+      const result=await api.printAssignment({kind:'microdream',name:r.id,document:'barcode',mode:'print',size:select.value});
+      if(result.ok&&host.isConnected)closeModal();
+      else if(!result.ok&&!result.cancelled)hint.textContent=result.error||'Could not print the return QR.';
+     }catch(e){hint.textContent=e.message||'Could not print the return QR.';}
+     finally{submit.disabled=false;}
+    };
+   });
   }
   function renameReference(record,dispatched=false){
    modal('Rename Microdream reference','<form class="md-reference-form"><label>Reference name<input required maxlength="75" value="'+esc(record.reference)+'"></label><p role="status"></p><button class="primary">Save name</button></form>',host=>{
@@ -216,7 +226,7 @@
     '<div class="md-reference-actions">'+button('Confirm &amp; print return label','confirm-print','primary')+' '+button('Confirm dispatch','confirm')+'</div></div>',host=>{
     for(const action of ['confirm','confirm-print'])host.querySelector('[data-md-action="'+action+'"]').onclick=()=>change({
      type:'confirmMicrodreamDispatch',reference:r.reference,assetIds:r.assetIds,expectedAssignmentId:r.id,expectedUpdatedAt:r.updatedAt
-    },record=>{reference='';draw();queueMicrotask(async()=>{await refresh();if(action==='confirm-print')await printReference(record);});});
+    },record=>{reference='';draw();queueMicrotask(async()=>{await refresh();if(action==='confirm-print')printReference(record);});});
    });
   }
   function scanReturn(){

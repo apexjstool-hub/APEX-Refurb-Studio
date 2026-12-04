@@ -16,6 +16,19 @@ app.whenReady().then(async()=>{let rendered;try{
  pdf=await rendered.window.webContents.printToPDF(output.pdfOptions());assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length,check.sheets);fs.writeFileSync(path.join(folder,'microdream-job-request-multipage.pdf'),pdf);rendered.window.destroy();rendered=null;
  data.items[0].pallet='MD-2';await assert.rejects(()=>output.renderDocument({...input,expectedFingerprint:snapshot.fingerprint},data),/changed/);
  let permanent=docs.select(data,{palletNames:['MD-1'],jobRef:'SAVED-REF'});const edits=docs.editable(permanent);edits.rows[0].comment='Keyboard spray';edits.rows[0].language='UK keyboard only';edits.rows[0].received='2';permanent=docs.applyEdits(permanent,edits);data.items=[];rendered=await output.renderDocument({expectedFingerprint:permanent.fingerprint},data,permanent);assert.equal(rendered.document.jobRef,'SAVED-REF');assert(rendered.document.total>0);const printed=await rendered.window.webContents.executeJavaScript("({comment:document.querySelector('.md-model-row').cells[3].textContent,received:document.querySelector('.md-model-row').cells[5].textContent,editable:document.querySelectorAll('[contenteditable=plaintext-only]').length})");assert.equal(printed.comment,'Keyboard spray');assert.equal(printed.received,'2');assert.equal(printed.editable,0);pdf=await rendered.window.webContents.printToPDF(output.pdfOptions());assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length,1);fs.writeFileSync(path.join(folder,'microdream-edited-saved-report.pdf'),pdf);rendered.window.destroy();rendered=null;
+ const assignmentOutput=require('../src/assignment-output');
+ const labelData={resprayPallets:[{id:'dispatch',dispatchVersion:2,reference:'MD100241187-7',manifest:[{assetId:'A'}]}]};
+ for(const [size,qrWidth] of [['2x1',20],['4x2',36],['a4',110]]){
+  rendered=await assignmentOutput.renderDocument({kind:'microdream',name:'dispatch',document:'barcode',size},labelData);
+  const bounds=await rendered.window.webContents.executeJavaScript(`(()=>{
+   const qr=document.querySelector('svg').getBoundingClientRect(),page=document.body.getBoundingClientRect(),text=document.querySelector('section').getBoundingClientRect();
+   return {width:qr.width,fits:[qr,text].every(box=>box.left>=page.left&&box.right<=page.right&&box.top>=page.top&&box.bottom<=page.bottom)};
+  })()`);
+  assert(bounds.fits&&Math.abs(bounds.width-qrWidth*96/25.4)<1,JSON.stringify(bounds));
+  const label=await rendered.window.webContents.printToPDF(assignmentOutput.pdfOptions(rendered));
+  assert.equal((label.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length,1);
+  rendered.window.destroy();rendered=null;
+ }
  console.log('PASS: Microdream template groups selected devices, prints one A4 landscape sheet and paginates long model lists without extra or clipped pages; stale preview rejected.');app.exit(0);
  }catch(e){console.error(e);if(rendered&&!rendered.window.isDestroyed())rendered.window.destroy();app.exit(1);}});
 

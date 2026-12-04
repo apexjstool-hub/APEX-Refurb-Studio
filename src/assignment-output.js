@@ -3,10 +3,10 @@ const {BrowserWindow,dialog}=require('electron'),fs=require('node:fs'),docs=requ
 async function renderDocument(input,data){
  if(!input||!['barcode','manifest'].includes(input.document))throw Error('Choose a barcode label or pallet manifest.');
  const names=Array.isArray(input.names)?input.names:[input.name];if(!names.length||names.length>300)throw Error('Select between 1 and 300 locations or pallets.');
- const metas=[...new Set(names)].map(name=>docs.select(data,input.kind,name)),meta=metas[0],size=input.kind==='microdream'?'4x2':input.size||'2x1',dpi=Number(input.dpi)||203;
- if(size==='a4'&&(input.document!=='barcode'||input.kind!=='pallet'))throw Error('A4 barcode is available for pallets only.');
+ const metas=[...new Set(names)].map(name=>docs.select(data,input.kind,name)),meta=metas[0],size=input.size||(input.kind==='microdream'?'4x2':'2x1'),dpi=Number(input.dpi)||203;
+ if(size==='a4'&&(input.document!=='barcode'||!['pallet','microdream'].includes(input.kind)))throw Error('A4 labels are available for pallets and Microdream dispatches only.');
  if(input.kind==='microdream'&&(input.document!=='barcode'||metas.length!==1))throw Error('Choose one Microdream dispatch label.');
- let markup=input.kind==='microdream'?docs.microdreamLabelDocument(meta):input.document==='manifest'?docs.manifestDocument(meta):size==='a4'?docs.a4BarcodeDocument(meta):docs.labelDocument(meta,size,dpi);
+ let markup=input.kind==='microdream'?docs.microdreamLabelDocument(meta,size):input.document==='manifest'?docs.manifestDocument(meta):size==='a4'?docs.a4BarcodeDocument(meta):docs.labelDocument(meta,size,dpi);
  if(metas.length>1){
   const body=metas.map(m=>(input.document==='manifest'?docs.manifestDocument(m):size==='a4'?docs.a4BarcodeDocument(m):docs.labelDocument(m,size,dpi)).match(/<body>([\s\S]*)<\/body>/)[1]);
   markup=markup.replace(/<body>[\s\S]*<\/body>/,'<body>'+body.map(html=>'<section class="assignment-batch-sheet">'+html+'</section>').join('')+'</body>').replace('</style>','html,body{height:auto}.assignment-batch-sheet{break-after:page;page-break-after:always}.assignment-batch-sheet:last-child{break-after:auto;page-break-after:auto}</style>');
