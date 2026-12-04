@@ -208,24 +208,24 @@
        job={kind:'microdream',name:record.id,document:'barcode',size:type};
       }else{
        const manifest=type==='manifest'?record:undefined;
-       let document;
+       let printDocument;
        if(manifest){
-        document=docs.forDispatch(record);
-        job={dispatchId:record.id,documentType:'manifest',expectedFingerprint:document.fingerprint};
+        printDocument=docs.forDispatch(record);
+        job={dispatchId:record.id,documentType:'manifest',expectedFingerprint:printDocument.fingerprint};
        }else{
         const result=await api.microdreamReports({action:'create',referenceName:record.reference});
         if(current!==attempt||!host.isConnected)return;
         if(!result.ok||!result.reports?.length)throw Error(result.error||'Could not load Microdream paperwork.');
         const report=result.reports[0];
-        document=report.document;
-        job={reportId:report.id,expectedRevision:report.revision,expectedFingerprint:document.fingerprint};
+        printDocument=report.document;
+        job={reportId:report.id,expectedRevision:report.revision,expectedFingerprint:printDocument.fingerprint};
        }
        const frame=document.createElement('iframe');
        frame.title=picker.selectedOptions[0].textContent+' preview';
        frame.className='md-dispatch-preview';frame.src='microdream-print-page.html';
        frame.addEventListener('load',async()=>{
         try{
-         await frame.contentWindow.renderMicrodreamDocument(document,{manifest,sheetPreview:true});
+         await frame.contentWindow.renderMicrodreamDocument(printDocument,{manifest,sheetPreview:true});
          if(current===attempt&&host.isConnected){print.disabled=pdf.disabled=false;hint.textContent='';}
         }catch(e){if(current===attempt)hint.textContent=e.message||'Could not display the print preview.';}
        });
