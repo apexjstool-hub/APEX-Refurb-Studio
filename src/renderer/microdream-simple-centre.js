@@ -64,7 +64,7 @@
   if(!detail||detail.querySelector('#mdSimpleCentre'))return;
   const wrap=document.createElement('section');wrap.id='mdSimpleCentre';wrap.className='md-simple-centre';
   wrap.innerHTML='<div class="md-simple-head"><div><h1>Microdream</h1><p id="mdOverviewCount" aria-live="polite">Loading references…</p></div><div>'+button('Scan return','scan-return')+' '+button('New reference','new','primary')+' '+button('Refresh','refresh')+'</div></div>'+
-   '<nav class="md-reference-tabs" aria-label="Microdream references">'+button('Active references','active')+' '+button('History','history')+'</nav><div id="mdSimpleReferences"></div>'+
+   '<nav class="md-reference-tabs" aria-label="Microdream references">'+button('Active references','active')+' '+button('History','history')+'</nav><div id="mdSimpleReferences"></div><section id="mdReferenceDetail" hidden></section>'+
    '<p id="mdSimpleMessage" role="status"></p><section id="mdDispatchDraft" hidden><header class="md-reference-header"><h3 id="mdActiveReference"></h3>'+'<div class="md-reference-tabs">'+button('Rename reference','rename')+' '+button('Close reference','leave')+'</div>'+'</header><form class="md-simple-scan"><label>Pallet number, Asset ID or location<input autocomplete="off" id="mdSimpleScan" placeholder="Scan a pallet, asset or LT Respray"></label><button class="primary">Add scan</button></form><div id="mdSimplePreview"></div></section>';
   const table=detail.querySelector('.pl-location-table-scroll,.pl-location-empty');
   const toolbar=detail.querySelector('.pl-detail-toolbar');
@@ -79,7 +79,7 @@
    }
   }else detail.querySelector('.pl-location-pallets')?.append(wrap);
   const find=s=>wrap.querySelector(s);
-  let state,assets=[],locations=[],busy=false,reference='',scanNote='',tab='active';
+  let state,assets=[],locations=[],busy=false,reference='',scanNote='',tab='active',openedId='';
   const status=msg=>{find('#mdSimpleMessage').textContent=msg;};
   const draft=()=>state?.resprayAssignments.find(r=>same(r.palletName,'REF:'+reference));
   const asset=id=>assets.find(a=>a.id===id);
@@ -183,15 +183,15 @@
    host.querySelector('[data-md-action="close"]').onclick=closeModal;
    bind?.(host);
   }
-  function paperwork(r,reprint=false){
+  function paperwork(r){
    const doc=docs.forDispatch(r);
-   modal('Paperwork · '+r.reference,'<label>Document <select id="mdDocumentType"><option value="original">Original Microdream paperwork</option><option value="manifest">Dispatch manifest</option></select></label>'+
-    '<iframe title="Paperwork preview" src="microdream-print-page.html" class="md-dispatch-preview"></iframe><div class="modal-actions">'+button(reprint?'Reprint':'Print','print','primary')+' '+button('Save PDF','pdf')+'</div><p role="status"></p>',host=>{
-    const frame=host.querySelector('iframe'),select=host.querySelector('select');
-    function preview(){frame.contentWindow.postMessage({type:'apex-microdream-preview',document:doc,manifest:select.value==='manifest'?r:undefined},'*');}
-    frame.addEventListener('load',preview);select.onchange=preview;
+   modal('Manifest · '+r.reference,
+    '<iframe title="Paperwork preview" src="microdream-print-page.html" class="md-dispatch-preview"></iframe><div class="modal-actions">'+button('Print','print','primary')+' '+button('Save PDF','pdf')+'</div><p role="status"></p>',host=>{
+    const frame=host.querySelector('iframe');
+    function preview(){frame.contentWindow.postMessage({type:'apex-microdream-preview',document:doc,manifest:r},'*');}
+    frame.addEventListener('load',preview);
     for(const mode of ['print','pdf'])host.querySelector('[data-md-action="'+mode+'"]').onclick=async()=>{
-     const result=await api.printMicrodreamRequest({dispatchId:r.id,mode,documentType:select.value,expectedFingerprint:doc.fingerprint});
+     const result=await api.printMicrodreamRequest({dispatchId:r.id,mode,documentType:'manifest',expectedFingerprint:doc.fingerprint});
      host.querySelector('[role="status"]').textContent=result.error||'';
     };
    });
@@ -206,22 +206,6 @@
    }catch(e){status(e.message);const hint=[...document.querySelectorAll('.modal-body [role="status"]')].at(-1);if(hint)hint.textContent=e.message;}
    finally{busy=false;}
   }
-  let automaticPrinting=false;
-  async function printToSavedPrinter(r){
-   if(automaticPrinting)return;
-   const deviceName=savedPrinter();
-   if(!deviceName){
-    status('Dispatch is saved. Set your Zebra in Settings → Microdream Printing, then use Actions → Retry Zebra print.');
-    return;
-   }
-   automaticPrinting=true;
-   try{
-    const result=await api.printAssignment({kind:'microdream',name:r.id,document:'barcode',mode:'silent',size:'2x1',deviceName});
-    if(!result.ok)throw Error(result.error||'Windows did not accept the print job.');
-    status('Return QR sent to '+deviceName+'.');
-   }catch(e){status('Dispatch is saved. '+e.message+' Use Actions → Retry Zebra print to try again.');}
-   finally{automaticPrinting=false;}
-  }
   async function printDispatch(record,request){
    const a4=savedPaperworkPrinter(),label=savedPrinter();
    if(!a4||!label)return {ok:false,error:'Set both printers in Settings → Microdream Printing.'};
@@ -234,26 +218,29 @@
    try{
     const result=await api.printAssignment({kind:'microdream',name:record.id,document:'barcode',mode:'silent',size:'2x1',deviceName:label});
     if(result.ok)return result;
-    return {ok:false,error:'Paperwork was sent. Use Actions → Retry Zebra print for the QR. '+(result.error||'')};
-   }catch(e){return {ok:false,error:'Paperwork was sent. Use Actions → Retry Zebra print for the QR. '+e.message};}
+    return {ok:false,error:'Paperwork was sent. Open the reference and choose Actions → Labels to print the QR. '+(result.error||'')};
+   }catch(e){return {ok:false,error:'Paperwork was sent. Open the reference and choose Actions → Labels to print the QR. '+e.message};}
   }
   async function openDispatchPaperwork(record){
    try{await window.ApexMicrodreamRequests.openReference(record.reference,request=>printDispatch(record,request));}
-   catch(e){status('Dispatch is saved. '+e.message+' Open Actions → Print paperwork & QR to try again.');}
+   catch(e){status('Dispatch is saved. '+e.message+' Open the reference and choose Actions → Paperwork to try again.');}
   }
   function printReference(r){
-   modal('Print return QR · '+r.reference,'<form class="md-reference-form"><label>Print size<select name="size"><option value="2x1">2 × 1 inch asset label</option><option value="4x2" selected>4 × 2 inch label</option><option value="a4">A4 sheet · large QR</option></select></label><p role="status"></p><button class="primary">Print QR</button></form>',host=>{
-    const form=host.querySelector('form'),select=form.elements.size,hint=form.querySelector('[role="status"]'),submit=form.querySelector('button');
-    select.focus();
-    form.onsubmit=async e=>{
-     e.preventDefault();if(submit.disabled)return;
-     submit.disabled=true;hint.textContent='';
+   modal('Return labels · '+r.reference,'<div class="md-reference-actions">'+
+    button('Print small label','2x1','primary')+' '+button('Print large A4 QR','a4')+'</div><p role="status"></p>',host=>{
+    const hint=host.querySelector('[role="status"]');
+    const controls=[...host.querySelectorAll('button[data-md-action]')];
+    for(const control of controls)control.onclick=async()=>{
+     const size=control.dataset.mdAction;
+     const deviceName=size==='a4'?savedPaperworkPrinter():savedPrinter();
+     if(!deviceName){hint.textContent='Choose the '+(size==='a4'?'A4':'label')+' printer in Settings → Microdream Printing.';return;}
+     controls.forEach(button=>button.disabled=true);
+     hint.textContent='Sending to '+deviceName+'…';
      try{
-      const result=await api.printAssignment({kind:'microdream',name:r.id,document:'barcode',mode:'print',size:select.value});
-      if(result.ok&&host.isConnected)closeModal();
-      else if(!result.ok&&!result.cancelled)hint.textContent=result.error||'Could not print the return QR.';
+      const result=await api.printAssignment({kind:'microdream',name:r.id,document:'barcode',mode:'silent',size,deviceName});
+      hint.textContent=result.ok?'Sent to '+deviceName+'.':result.error||'Could not print the return QR.';
      }catch(e){hint.textContent=e.message||'Could not print the return QR.';}
-     finally{submit.disabled=false;}
+     finally{controls.forEach(button=>button.disabled=false);}
     };
    });
   }
@@ -339,27 +326,16 @@
     modal('Undo dispatch · '+r.reference,'<p>Move '+r.manifest.length+' devices back to their previous locations and reopen this reference for preparation?</p><p role="status"></p>'+button('Undo dispatch','undo','primary'),host=>{
      host.querySelector('[data-md-action="undo"]').onclick=()=>change({
       type:'undoMicrodreamDispatch',dispatchId:r.id,expectedUpdatedAt:r.updatedAt
-     },()=>{reference=r.reference;tab='active';queueMicrotask(refresh);});
+     },()=>{openedId='';reference=r.reference;tab='active';queueMicrotask(refresh);});
     });
     return;
    }
    if(action==='Rename Reference'){renameReference(r,true);return;}
    if(action==='Previous Paperwork'){previousPaperwork(r);return;}
-   if(action==='View Paperwork'||action==='Reprint Paperwork'){editablePaperwork(r.reference);return;}
-   if(action==='Dispatch Manifest'){paperwork(r);return;}
+   if(action==='Paperwork'){openDispatchPaperwork(r);return;}
+   if(action==='Manifest'){paperwork(r);return;}
    if(action==='Manage Returns'){returns(r);return;}
-   if(action==='Print paperwork & QR'){openDispatchPaperwork(r);return;}
-   if(action==='Retry Zebra print'){printToSavedPrinter(r);return;}
-   if(action==='Reprint Return Label'){printReference(r);return;}
-   if(action==='View Assets'){
-    const rows=r.manifest.map(m=>({id:m.assetId,model:m.model,pallet:m.originalPallet,inventory:asset(m.assetId)}));
-    modal('Assets · '+r.reference,assetTable(rows),host=>{
-     host.querySelectorAll('[data-md-action="open-asset"]').forEach(el=>el.onclick=()=>{
-      closeModal();window.openAsset?.(el.dataset.id);
-     });
-    });
-    return;
-   }
+   if(action==='Labels'){printReference(r);return;}
    if(action==='Record Cost'){
     modal('Recorded cost · '+r.reference,'<label>Cost in GBP <input type="number" min="0" step="0.01" value="'+(r.costPence===undefined?'':r.costPence/100)+'"></label> '+button('Save cost','cost','primary')+'<p role="status"></p>',host=>{
      host.querySelector('[data-md-action="cost"]').onclick=()=>change({type:'recordMicrodreamCost',dispatchId:r.id,expectedUpdatedAt:r.updatedAt,cost:host.querySelector('input').value},()=>queueMicrotask(refresh));
@@ -391,15 +367,31 @@
     '<button class="secondary" type="button" data-md-action="load-draft" data-record="'+esc(r.id)+'" aria-expanded="'+same(r.reference,reference)+'">'+(same(r.reference,reference)?'Open':'Open reference')+'</button>')).join(''):'';
    const dispatchedMarkup=visible.map(({record:r,remaining,history})=>{
     const pallets=new Set(r.manifest.map(m=>m.originalPallet).filter(Boolean)).size;
-    const actions=r.dispatchVersion===2?'<select aria-label="Actions for '+esc(r.reference)+'" data-record="'+esc(r.id)+'"><option value="">Actions</option>'+
-     ['View Assets','View Paperwork','Reprint Paperwork','Print paperwork & QR','Reprint Return Label','Retry Zebra print','Dispatch Manifest','Manage Returns','View History','Record Cost','Rename Reference',...(canUndo(r)?['Undo dispatch']:[]),...(r.referenceAliases?.length?['Previous Paperwork']:[])].map(a=>'<option>'+a+'</option>').join('')+'</select>':
+    const actions=r.dispatchVersion===2?'<button type="button" class="secondary" data-md-action="open-reference" data-record="'+esc(r.id)+'">Open reference</button>':
      '<button type="button" class="secondary" data-legacy="'+esc(r.id)+'">View dispatch</button>';
     return row(r.reference||r.palletName.slice(4),r.status,history?r.manifest.length:remaining,pallets,actions);
    }).join('');
    host.innerHTML=draftsMarkup||dispatchedMarkup?'<div class="pl-scroll"><table class="asset-table md-reference-list"><thead><tr><th>Reference</th><th>Status</th><th>Devices</th><th>Source pallets</th><th class="md-reference-action-cell">Actions</th></tr></thead><tbody>'+draftsMarkup+dispatchedMarkup+'</tbody></table></div>':
     '<p class="md-reference-empty">'+(tab==='active'?'No active references.':'No returned dispatches.')+'</p>';
    host.querySelectorAll('[data-legacy]').forEach(el=>el.onclick=()=>legacyReference(visible.find(x=>x.record.id===el.dataset.legacy).record));
-   host.querySelectorAll('select').forEach(el=>el.onchange=()=>{const action=el.value;el.value='';if(action)showReference(visible.find(x=>x.record.id===el.dataset.record).record,action);});
+   const record=sent.find(row=>row.record.id===openedId)?.record;
+   const page=find('#mdReferenceDetail');
+   page.hidden=!record;
+   wrap.querySelectorAll('.md-simple-head,.md-reference-tabs[aria-label],#mdSimpleReferences').forEach(el=>el.hidden=Boolean(record));
+   if(wrap.nextElementSibling?.classList.contains('md-original-pallets'))wrap.nextElementSibling.hidden=Boolean(record);
+   if(!record){openedId='';page.textContent='';return;}
+   find('#mdDispatchDraft').hidden=true;
+   const rows=record.manifest.map(m=>({id:m.assetId,model:m.model,pallet:m.originalPallet,inventory:asset(m.assetId)}));
+   const outstanding=record.manifest.filter(m=>!m.returnedAt).length;
+   page.innerHTML=button('← Back to Microdream','back-references')+
+    '<header class="md-reference-header"><div><h2>'+esc(record.reference)+'</h2><p class="md-reference-count">'+esc(record.status)+' · '+rows.length+' devices · '+outstanding+' outstanding</p></div>'+
+    '<div class="md-reference-actions">'+(outstanding?button('Manage returns','reference-returns','primary'):'')+
+    '<select aria-label="Actions for '+esc(record.reference)+'"><option value="">Actions</option><option>Labels</option><option>Paperwork</option><option>Manifest</option></select>'+
+    '<details><summary>Reference details</summary>'+button('History','reference-history')+' '+button('Rename','reference-rename')+' '+button('Record cost','reference-cost')+
+    (canUndo(record)?' '+button('Undo dispatch','reference-undo'):'')+
+    (record.referenceAliases?.length?' '+button('Previous paperwork','reference-previous'):'')+'</details></div></header>'+assetTable(rows);
+   const menu=page.querySelector('select');
+   menu.onchange=()=>{const action=menu.value;menu.value='';if(action)showReference(record,action);};
   }
   async function refresh(){
    if(busy)return;
@@ -417,6 +409,10 @@
    const action=control.dataset.mdAction;
    if(action==='refresh'){refresh();return;}
    if(!state)return;
+   if(action==='open-reference'){openedId=control.dataset.record;reference='';draw();references();find('#mdReferenceDetail button').focus();}
+   if(action==='back-references'){const id=openedId;openedId='';draw();references();[...wrap.querySelectorAll('[data-md-action="open-reference"]')].find(el=>el.dataset.record===id)?.focus();}
+   const detailAction={'reference-returns':'Manage Returns','reference-history':'View History','reference-rename':'Rename Reference','reference-cost':'Record Cost','reference-undo':'Undo dispatch','reference-previous':'Previous Paperwork'}[action];
+   if(detailAction){const record=state.resprayPallets.find(r=>r.id===openedId);if(record)showReference(record,detailAction);}
    if(action==='new')create();
    if(action==='scan-return')scanReturn();
    if(action==='leave'){reference='';draw();references();}

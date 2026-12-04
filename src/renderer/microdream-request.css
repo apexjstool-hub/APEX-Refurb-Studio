@@ -147,3 +147,12 @@
 .md-inventory-table .md-pallet-cell{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .md-inventory-table .md-remove-asset{flex:0 0 28px;width:28px;height:28px;min-height:0;padding:0;line-height:1;font-size:18px;color:var(--muted)}
 .md-reference-actions{border-top:1px solid var(--line);padding-top:12px}
+
+#mdSimpleCentre .md-simple-head[hidden],
+#mdSimpleCentre .md-reference-tabs[hidden],
+.md-original-pallets[hidden]{display:none}
+#mdReferenceDetail .md-reference-header{margin:16px 0}
+#mdReferenceDetail .md-reference-header h2{margin:0 0 6px}
+#mdReferenceDetail .md-reference-actions{margin:0;align-items:center;gap:12px}
+#mdReferenceDetail .md-reference-actions summary{cursor:pointer}
+#mdReferenceDetail .md-reference-actions details button{margin-top:8px}

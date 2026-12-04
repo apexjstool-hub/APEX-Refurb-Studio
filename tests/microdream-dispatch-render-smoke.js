@@ -89,14 +89,17 @@ app.whenReady().then(async()=>{
   const selectedReturns=[...modal.querySelectorAll('[data-stage]:checked')].map(el=>el.value);
   modal.querySelector('[data-md-action="return"]').click();await wait();
   click('active');
-  const partialActions=find('select[data-record="partial"]');
-  const actionLayout={label:partialActions.getAttribute('aria-label'),children:partialActions.parentElement.childNodes.length,aligned:getComputedStyle(partialActions.parentElement).textAlign};
-  const partialAllowsUndo=[...partialActions.options].some(option=>option.value==='Undo dispatch');
+  const openReference=id=>find('[data-md-action="open-reference"][data-record="'+id+'"]').click();
+  openReference('partial');
+  const partialActions=find('#mdReferenceDetail select');
+  const actionLayout={label:partialActions.getAttribute('aria-label'),options:[...partialActions.options].map(option=>option.textContent),listHidden:find('#mdSimpleReferences').hidden,rows:find('#mdReferenceDetail tbody').rows.length};
+  const partialAllowsUndo=Boolean(find('[data-md-action="reference-undo"]'));
+  click('back-references');
   workflow.resprayPallets.push({id:'undo-test',palletName:'REF:UNDO',reference:'UNDO',dispatchVersion:2,status:'Dispatched',
    updatedAt:'undo-revision',manifest:[{assetId:'T',originalPallet:'X3'}]});
   click('refresh');await wait();
-  const actions=find('select[data-record="undo-test"]');
-  actions.value='Undo dispatch';actions.dispatchEvent(new Event('change'));
+  openReference('undo-test');
+  click('reference-undo');
   modal.querySelector('[data-md-action="undo"]').click();await wait();
   find('[data-md-action="load-draft"]').click();
   click('review');modal.querySelector('[data-md-action="confirm"]').click();await wait();
@@ -109,11 +112,11 @@ app.whenReady().then(async()=>{
   find('[data-md-action="load-draft"]').click();
   click('review');modal.querySelector('[data-md-action="confirm"]').click();await wait();
   const jobsBeforePrint=printJobs.length;await dispatchPrint(savedReport);
-  const printActions=find('select[data-record="partial"]');
-  printActions.value='Reprint Return Label';printActions.dispatchEvent(new Event('change'));
-  const printForm=modal.querySelector('form');
-  printForm.elements.size.value='a4';
-  printForm.dispatchEvent(new Event('submit',{cancelable:true}));await wait();
+  openReference('partial');
+  const printActions=find('#mdReferenceDetail select');
+  printActions.value='Labels';printActions.dispatchEvent(new Event('change'));
+  modal.querySelector('[data-md-action="2x1"]').click();await wait();
+  modal.querySelector('[data-md-action="a4"]').click();await wait();
   return {printJobs,noPrinter,jobsBeforePrint,themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits,selectedReturns,returned:window.returnCommand,undo:window.undoCommand,partialAllowsUndo,actionLayout};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
@@ -129,10 +132,11 @@ app.whenReady().then(async()=>{
  assert.deepEqual(results.printJobs,[
   {reportId:'saved-report',expectedRevision:1,expectedFingerprint:'snapshot',mode:'silent',deviceName:'Office A4'},
   {kind:'microdream',name:'zebra-batch',document:'barcode',mode:'silent',size:'2x1',deviceName:'ZDesigner ZD421'},
-  {kind:'microdream',name:'partial',document:'barcode',mode:'print',size:'a4'}
+  {kind:'microdream',name:'partial',document:'barcode',mode:'silent',size:'2x1',deviceName:'ZDesigner ZD421'},
+  {kind:'microdream',name:'partial',document:'barcode',mode:'silent',size:'a4',deviceName:'Office A4'}
  ]);
  assert.equal(results.partialAllowsUndo,false);
- assert.deepEqual(results.actionLayout,{label:'Actions for PARTIAL RENAMED',children:1,aligned:'right'});
+ assert.deepEqual(results.actionLayout,{label:'Actions for PARTIAL RENAMED',options:['Actions','Labels','Paperwork','Manifest'],listHidden:true,rows:2});
  assert.deepEqual(results.undo,{type:'undoMicrodreamDispatch',dispatchId:'undo-test',expectedUpdatedAt:'undo-revision'});
  assert.deepEqual(results.selectedReturns,['R2']);
  assert.deepEqual(results.returned,{type:'returnMicrodreamAssets',dispatchId:'partial',expectedUpdatedAt:'revision-1',assetIds:['R2'],destination:'',confirmChecked:false});

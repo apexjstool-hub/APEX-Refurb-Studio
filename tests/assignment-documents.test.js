@@ -59,3 +59,33 @@ test('Microdream thermal QR encodes the saved reference',()=>{
  }
  assert.throws(()=>docs.select({},'microdream','shipment'),/not found/i);
 });
+
+test('Microdream return printing sends a horizontal Zebra form and a separate A4 job',async()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),jobs=[];
+ class PrintWindow {
+  webContents={
+   setWindowOpenHandler(){},
+   async executeJavaScript(){},
+   print(options,callback){jobs.push(options);callback(true);}
+  };
+  async loadURL(){}
+  isDestroyed(){return false;}
+  destroy(){}
+ }
+ const file=require.resolve('../src/assignment-output');
+ const module={exports:{}};
+ const localRequire=require('node:module').createRequire(file);
+ vm.runInNewContext(fs.readFileSync(file,'utf8'),{module,require:name=>name==='electron'?{BrowserWindow:PrintWindow}:name==='./label-output'?{
+  printerOptions:()=>({landscape:true,pageSize:{width:25400,height:50800}})
+ }:localRequire(name)});
+ const parent={webContents:{getPrintersAsync:async()=>[{name:'Zebra'},{name:'A4 printer'}]}};
+ const workflow={resprayPallets:[{id:'dispatch',reference:'MD100241187-9',dispatchVersion:2,manifest:[]}]};
+ const input={kind:'microdream',name:'dispatch',document:'barcode',mode:'silent'};
+ assert.equal((await module.exports.output({...input,size:'2x1',deviceName:'Zebra'},parent,workflow)).ok,true);
+ assert.equal((await module.exports.output({...input,size:'a4',deviceName:'A4 printer'},parent,workflow)).ok,true);
+ assert.equal((await module.exports.output({...input,size:'2x1',deviceName:'Missing'},parent,workflow)).ok,false);
+ assert.deepEqual(JSON.parse(JSON.stringify(jobs.map(({deviceName,pageSize,landscape,silent})=>({deviceName,pageSize,landscape,silent})))),[
+  {deviceName:'Zebra',pageSize:{width:50800,height:25400},landscape:false,silent:true},
+  {deviceName:'A4 printer',pageSize:'A4',landscape:false,silent:true}
+ ]);
+});

@@ -23,12 +23,12 @@ async function output(input,parent,data){
  let document;
  try{
   if(!['print','pdf','silent'].includes(input?.mode))throw Error('Invalid print operation.');
-  if(input.mode==='silent'&&(input.kind!=='microdream'||input.document!=='barcode'||input.size!=='2x1'||!input.deviceName))
+  if(input.mode==='silent'&&(input.kind!=='microdream'||input.document!=='barcode'||!['2x1','a4'].includes(input.size)||!input.deviceName))
    throw Error('Choose a printer in Settings → Microdream Printing.');
   if(input.mode==='silent'){
    const printers=await parent.webContents.getPrintersAsync();
    if(!printers.some(printer=>printer.name===input.deviceName))
-    throw Error('The saved label printer is unavailable. Check Settings → Microdream Printing.');
+    throw Error('The saved printer is unavailable. Check Settings → Microdream Printing.');
   }
   document=await renderDocument(input,data);const {window:win,meta,size,dpi}=document,manifest=input.document==='manifest';
   const [w,h]=docs.sizes[size]||[];
@@ -39,6 +39,12 @@ async function output(input,parent,data){
    const pdf=await win.webContents.printToPDF(options);await fs.promises.writeFile(selected.filePath,pdf);return {ok:true,count:meta.assets.length};
   }
   const options=(manifest||size==='a4')?{silent:false,pageSize:'A4',landscape:false,printBackground:true,scaleFactor:100}:labelOutput.printerOptions(w,h,dpi);
+  // Windows drivers can rotate a custom form when landscape is also requested.
+  // Supply the exact horizontal label dimensions and keep the page unrotated.
+  if(input.kind==='microdream'&&size!=='a4'){
+   options.pageSize={width:Math.round(w*1000),height:Math.round(h*1000)};
+   options.landscape=false;
+  }
   if(input.mode==='silent')return await printWithDeadline(win.webContents,{...options,silent:true,deviceName:input.deviceName},30000).then(result=>
    result.ok?{ok:true,count:meta.assets.length}:result);
   return await new Promise(resolve=>win.webContents.print(options,(ok,reason)=>resolve(ok?{ok:true,count:meta.assets.length}:{ok:false,error:reason||'Printing was cancelled.'})));
