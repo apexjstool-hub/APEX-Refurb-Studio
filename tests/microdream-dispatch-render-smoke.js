@@ -64,8 +64,9 @@ app.whenReady().then(async()=>{
   window.ApexMicrodreamRequests={openReference:async (reference,print)=>{if(print)dispatchPrint=print;else paperwork.push(reference);}};
   const savedReport={reportId:'saved-report',expectedRevision:1,expectedFingerprint:'snapshot'};
   const modal=document.querySelector('#modalContent');
-  window.showModal=(_title,_eyebrow,markup)=>{modal.innerHTML=markup;};
-  window.closeModal=()=>{modal.innerHTML='';};
+  const modalLayer=document.querySelector('#modalLayer');
+  window.showModal=(_title,_eyebrow,markup)=>{modal.innerHTML=markup;modalLayer.classList.remove('hidden');};
+  window.closeModal=()=>{modalLayer.classList.add('hidden');modal.innerHTML='';};
   const container=document.createElement('div');container.innerHTML='<div class="pl-location-pallets"></div>';document.body.append(container);
   const find=s=>container.querySelector(s),click=s=>find('[data-md-action="'+s+'"]').click();
   window.ApexMicrodreamSimple.mount(container);await wait();
