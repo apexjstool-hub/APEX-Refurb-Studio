@@ -150,10 +150,10 @@ app.whenReady().then(async()=>{
   const pair=original.cloneNode(true),field=pair.querySelector('#editPalletReference');
   form.append(pair);layout.append(form);document.body.append(layout);
   window.currentPage='asset';window.activeAssetId='A';
-  const asset={id:'A',pallet:'IR-551',location:'Microdream'};
+  const asset={id:'A',pallet:'IR-551',location:'Workshop'};
   window.findAssetForDetails=()=>asset;
   window.$=id=>id==='editPalletReference'?field:document.getElementById(id);
-  window.ApexWorkflowSnapshot={resprayPallets:[{reference:'MD100241187-7',status:'Dispatched',manifest:[{assetId:'A'}]}]};
+  window.ApexWorkflowSnapshot={resprayAssignments:[{palletName:'REF:Next Micro Dream Pallet',reference:'Next Micro Dream Pallet',assetIds:['A']}],resprayPallets:[]};
   const themes=[];
   for(const theme of ['light','dark']){
    document.documentElement.dataset.theme=theme;
@@ -161,12 +161,22 @@ app.whenReady().then(async()=>{
    const oldBox=pair.querySelector('#editPallet'),pallet=oldBox.getBoundingClientRect(),location=field.getBoundingClientRect();
    themes.push({value:field.value,aligned:location.height>0&&location.top>=pallet.bottom&&Math.abs(location.left-pallet.left)<1});
   }
+  window.ApexWorkflowSnapshot.resprayAssignments[0].reference='Renamed batch';
+  window.dispatchEvent(new Event('apex:workflow-updated'));
+  const renamed=field.value;
+  window.ApexWorkflowSnapshot.resprayAssignments=[];
+  window.dispatchEvent(new Event('apex:workflow-updated'));
+  const removed=field.value;
+  asset.location='Microdream';
+  window.ApexWorkflowSnapshot.resprayPallets=[{reference:'Renamed batch',status:'Dispatched',manifest:[{assetId:'A'}]}];
+  window.dispatchEvent(new Event('apex:workflow-updated'));
+  const sent=field.value;
   asset.location='Receiving';
   window.ApexWorkflowSnapshot.resprayPallets[0].manifest[0].returnedAt='2026-12-03';
   window.dispatchEvent(new Event('apex:workflow-updated'));
-  return {label:source.closest('label').textContent.trim(),themes,returned:field.value,readOnly:source.readOnly,submitted:new FormData(form).has('palletReference')};
+  return {label:source.closest('label').textContent.trim(),themes,renamed,removed,sent,returned:field.value,readOnly:source.readOnly,submitted:new FormData(form).has('palletReference')};
  })()`);
- assert.deepEqual(overviewField,{label:'Pallet Reference',themes:[{value:'MD100241187-7',aligned:true},{value:'MD100241187-7',aligned:true}],returned:'',readOnly:true,submitted:false});
+ assert.deepEqual(overviewField,{label:'Pallet Reference',themes:[{value:'Next Micro Dream Pallet',aligned:true},{value:'Next Micro Dream Pallet',aligned:true}],renamed:'Renamed batch',removed:'',sent:'Renamed batch',returned:'',readOnly:true,submitted:false});
  console.log('Microdream dispatch renderer passed in light and dark themes.');
  finish(0);
 }).catch(error=>finish(1,error));

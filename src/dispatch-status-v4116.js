@@ -30,14 +30,18 @@
   return {assetId:job.assetId,parts:partsState,respray:resprayState,partsDone,resprayDone,qcDone,readyForQc:partsDone&&resprayDone,completed:actualComplete,overall:actualComplete?'Completed':next};
  }
  function palletReference(asset,workflow){
-  const location=asset?.location||'Unassigned';
-  if(String(location).trim().toLowerCase()!=='microdream'||!asset?.id)return '';
-  const code=String(asset.id).trim().toUpperCase();
-  const dispatch=(workflow?.resprayPallets||[]).find(record=>
+  const code=String(asset?.id||'').trim().toUpperCase();
+  if(!code)return '';
+  const matches=id=>String(id??'').trim().toUpperCase()===code;
+  const isAtMicrodream=String(asset.location||'').trim().toLowerCase()==='microdream';
+  const dispatch=isAtMicrodream?(workflow?.resprayPallets||[]).find(record=>
    ['Dispatched','Partially returned'].includes(record.status)&&
-   (record.manifest||[]).some(entry=>String(entry.assetId).trim().toUpperCase()===code&&!entry.returnedAt));
-  const palletName=String(dispatch?.palletName||'');
-  return dispatch?.reference||(/^REF:/i.test(palletName)?palletName.slice(4):'');
+   (record.manifest||[]).some(entry=>matches(entry.assetId)&&!entry.returnedAt)):null;
+  const draft=dispatch?null:(workflow?.resprayAssignments||[]).find(record=>
+   /^REF:/i.test(record.palletName||'')&&(record.assetIds||[]).some(matches));
+  const picked=dispatch||draft;
+  const palletName=String(picked?.palletName||'');
+  return picked?.reference||(/^REF:/i.test(palletName)?palletName.slice(4):'');
  }
  function shipments(workflow){
   return (Array.isArray(workflow?.resprayPallets)?workflow.resprayPallets:[]).map(s=>({

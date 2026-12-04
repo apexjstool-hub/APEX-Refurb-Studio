@@ -114,6 +114,14 @@ test('Renaming a draft and a dispatched reference preserves membership and old r
  assert.equal(edited.ok,true,edited.error);
  assert.deepEqual(edited.assignment.assetIds,['A']);
  assert.equal(db.items[0].location,'Workshop');
+ const {palletReference}=require('../src/dispatch-status-v4116');
+ assert.equal(palletReference(db.items[0],draft.workflow),'First');
+ assert.equal(palletReference(db.items[0],db.operations),'Second');
+ const removed=flow.apply(db.operations,db.items,{type:'saveResprayAssignment',referenceWorkspace:true,
+  palletName:'REF:Second',reference:'Second',assetIds:[],expectedAssignmentId:edited.assignment.id,
+  expectedUpdatedAt:edited.assignment.updatedAt});
+ assert.equal(removed.ok,true,removed.error);
+ assert.equal(palletReference(db.items[0],removed.workflow),'');
  const sent=confirm(db,['A'],'Second');
  const renamed=md.apply(db,{type:'renameMicrodreamReference',dispatchId:sent.dispatch.id,
   expectedUpdatedAt:sent.dispatch.updatedAt,reference:'Third'});
