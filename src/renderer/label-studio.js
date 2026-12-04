@@ -29,11 +29,47 @@
  }
  function renderCustom(){window.ApexLabelDesignerUI.render(studio,{prefs:()=>prefs,persist,selected:()=>selected,notify});}
  function renderQA(){
-  qaHost.innerHTML=`<div class="label-studio"><div class="ls-heading"><h1>QA Stickers</h1><p>A clean technician sticker with serial-number space and the date it was created.</p></div><div class="ls-grid"><section class="ls-panel"><h2>Create a QA sticker</h2><div class="ls-technician-row"><label class="field">Technician<select id="qaTechnician"><option value="">Choose a technician</option>${prefs.technicians.map(n=>`<option>${esc(n)}</option>`).join('')}</select></label><button type="button" id="qaDeleteTechnician" class="secondary" aria-label="Delete selected technician name" title="Delete selected technician name" disabled>Delete technician name</button></div><div class="ls-inline"><label class="field">Add technician<input id="qaNewTechnician" maxlength="60" placeholder="Technician name"></label><button type="button" class="secondary" id="qaAddTechnician">Add name</button></div><label class="field">Serial number (optional)<input id="qaSerial" maxlength="90" placeholder="Leave blank for handwriting"></label>${paper('qa')}<label class="field">Number of stickers<input id="qaCopies" type="number" min="1" max="100" value="1"></label><p class="section-note">The date is assigned when you press Create sticker. Reprinting that sticker keeps its original date.</p><div class="ls-actions"><button class="primary" type="button" id="qaCreate">Create sticker</button><button class="secondary" type="button" id="qaResetBlank">Reset to blank</button></div><p id="qaCreateStatus" class="ls-status" aria-live="polite"></p></section><section class="ls-panel"><div class="ls-preview-title">QA LABEL PREVIEW</div><div class="ls-preview-surface"><iframe id="qaPreview" title="QA sticker preview" sandbox="allow-scripts allow-same-origin"></iframe></div><p id="qaPreviewStatus" class="ls-status" role="status"></p><div class="ls-actions"><button type="button" class="secondary" id="qaPdf" disabled>Save sticker PDF</button><button type="button" class="primary" id="qaPrint" disabled>Print QA stickers</button><button type="button" class="secondary" id="qaRecoverPrint">Recover printing</button></div>${help}</section></div></div>`;
+  qaHost.innerHTML=`<div class="label-studio ls-compact-output">
+   <header class="ls-heading"><h1>QA Stickers</h1><button type="button" class="secondary" id="qaManageTechnicians">Manage technicians</button></header>
+   <div class="ls-grid">
+    <section class="ls-panel">
+     <h2>Sticker details</h2>
+     <label class="field">Technician<select id="qaTechnician"><option value="">Choose a technician</option>${prefs.technicians.map(n=>`<option>${esc(n)}</option>`).join('')}</select></label>
+     <label class="field">Serial number (optional)<input id="qaSerial" maxlength="90" placeholder="Leave blank for handwriting"></label>
+     <div class="ls-qa-date"><strong>Sticker date</strong><time id="qaStickerDate"></time></div>
+     <div class="ls-actions"><button class="primary" type="button" id="qaCreate">Create sticker</button><button class="secondary" type="button" id="qaResetBlank">Reset</button></div>
+     <p id="qaCreateStatus" class="ls-status" aria-live="polite"></p>
+    </section>
+    <section class="ls-panel"><h2>Live print preview</h2>
+     <div class="ls-preview-surface"><iframe id="qaPreview" title="QA sticker preview" sandbox="allow-scripts allow-same-origin"></iframe></div>
+     <p id="qaPreviewStatus" class="ls-status" role="status"></p>
+    </section>
+   </div>
+   <footer class="ls-compact-bar"><div class="ls-stock-controls">${paper('qa')}
+    <label class="field">Copies<input id="qaCopies" type="number" min="1" max="100" value="1"></label>
+   </div><div class="ls-actions"><button type="button" class="secondary" id="qaPdf" disabled>Save PDF</button><button type="button" class="primary" id="qaPrint" disabled>Print QA stickers</button></div></footer>
+   <details class="ls-compact-help"><summary>Printing help</summary>${help}<button type="button" class="secondary" id="qaRecoverPrint">Recover printing</button></details>
+   <dialog id="qaTechnicianDialog" class="ls-technician-dialog" aria-labelledby="qaManageTitle">
+    <h2 id="qaManageTitle">Manage technicians</h2>
+    <label class="field">Add technician<input id="qaNewTechnician" maxlength="60" placeholder="Technician name"></label>
+    <div class="ls-actions"><button type="button" class="primary" id="qaAddTechnician">Add name</button>
+    <button type="button" id="qaDeleteTechnician" class="secondary" disabled>Delete selected name</button>
+    <button type="button" id="qaCloseTechnicians" class="secondary">Close</button></div>
+    <p id="qaManageStatus" class="ls-status" role="status"></p>
+   </dialog></div>`;
+
   let snapshot=prefs.lastQa?{...prefs.lastQa}:null,valid=false,mutating=false;const buttons=[$('qaPdf'),$('qaPrint')],status=$('qaPreviewStatus'),frame=$('qaPreview');
+  const technicianDialog=$('qaTechnicianDialog');
+  $('qaManageTechnicians').onclick=()=>{
+   if(mutating||printing||technicianDialog.open)return;
+   $('qaManageStatus').textContent=$('qaTechnician').value?'Selected technician: '+$('qaTechnician').value:'Choose a technician in the sticker details to remove a name.';
+   technicianDialog.showModal();
+  };
+  $('qaCloseTechnicians').onclick=()=>technicianDialog.close();
   if(snapshot){$('qaTechnician').value=snapshot.technician;$('qaSerial').value=snapshot.serial;}
-  function controls(disabled){for(const id of ['qaCreate','qaResetBlank','qaAddTechnician','qaDeleteTechnician','qaTechnician','qaNewTechnician','qaSerial','qaSize','qaDpi','qaCopies'])$(id).disabled=disabled;$('qaDeleteTechnician').disabled=disabled||!$('qaTechnician').value;}
-  function blank(){valid=false;frame.dataset.previewToken=String(++generation);frame.onload=null;frame.removeAttribute('src');frame.srcdoc='<!doctype html><html><body></body></html>';buttons.forEach(b=>b.disabled=true);status.textContent='Blank sticker — choose a technician and create a new sticker.';$('qaCreateStatus').textContent='No sticker created.';}
+  function controls(disabled){for(const id of ['qaCreate','qaResetBlank','qaManageTechnicians','qaAddTechnician','qaDeleteTechnician','qaTechnician','qaNewTechnician','qaSerial','qaSize','qaDpi','qaCopies'])$(id).disabled=disabled;$('qaDeleteTechnician').disabled=disabled||!$('qaTechnician').value;}
+  function showDate(date){$('qaStickerDate').dateTime=date;$('qaStickerDate').textContent=date.split('-').reverse().join('/');}
+  function blank(){showDate(today());valid=false;frame.dataset.previewToken=String(++generation);frame.onload=null;frame.removeAttribute('src');frame.srcdoc='<!doctype html><html><body></body></html>';buttons.forEach(b=>b.disabled=true);status.textContent='Blank sticker — choose a technician and create a new sticker.';$('qaCreateStatus').textContent='No sticker created.';}
   function updateQaOutputButtons(){buttons.forEach(b=>b.disabled=!valid||printing||mutating);$('qaPrint').textContent=printing?'Output in progress…':'Print QA stickers';$('qaPrint').title=printing?'Finish or cancel the open print or save dialog.':valid?'Print the created QA sticker.':'Create a sticker first.';}
   refreshCurrentQA=(message='')=>{if(!frame.isConnected)return;updateQaOutputButtons();if(message){status.dataset.qaOutputMessage='1';status.textContent=message;}};
   function draw(){
@@ -44,14 +80,16 @@
    // for whether this new sticker can be printed. The print process validates fit.
    valid=!!snapshot&&$('qaTechnician').value===snapshot.technician&&$('qaSerial').value.trim()===snapshot.serial;
    const q=valid?snapshot:{technician:$('qaTechnician').value||'Technician name',serial:$('qaSerial').value,createdDate:today()};
+   showDate(q.createdDate);
    preview(frame,{type:'qa',record:{id:'QA'},qa:q,size:$('qaSize').value,dpi:Number($('qaDpi').value)},status,[],()=>valid);
    updateQaOutputButtons();
    $('qaCreateStatus').textContent=valid?'Created '+snapshot.createdDate.split('-').reverse().join('/')+' · ready to print':'Preview only — choose a technician and create the sticker.';
   }
   for(const id of ['qaTechnician','qaSize','qaDpi'])$(id).onchange=draw;$('qaSerial').oninput=draw;
-  $('qaAddTechnician').onclick=async()=>{if(mutating||printing)return;mutating=true;controls(true);try{const name=$('qaNewTechnician').value.trim();await persist({technicians:[...prefs.technicians,name]});$('qaTechnician').innerHTML='<option value="">Choose a technician</option>'+prefs.technicians.map(n=>`<option>${esc(n)}</option>`).join('');$('qaTechnician').value=prefs.technicians.find(n=>n.toLowerCase()===name.toLowerCase());$('qaNewTechnician').value='';draw();}catch(e){$('qaCreateStatus').textContent=e.message;}finally{mutating=false;controls(false);updateQaOutputButtons();}};
+  $('qaAddTechnician').onclick=async()=>{if(mutating||printing)return;mutating=true;controls(true);try{const name=$('qaNewTechnician').value.trim();await persist({technicians:[...prefs.technicians,name]});$('qaTechnician').innerHTML='<option value="">Choose a technician</option>'+prefs.technicians.map(n=>`<option>${esc(n)}</option>`).join('');$('qaTechnician').value=prefs.technicians.find(n=>n.toLowerCase()===name.toLowerCase());$('qaNewTechnician').value='';$('qaManageStatus').textContent='Technician added.';draw();}catch(e){$('qaManageStatus').textContent=e.message;}finally{mutating=false;controls(false);updateQaOutputButtons();}};
   $('qaDeleteTechnician').onclick=()=>{
    const name=$('qaTechnician').value;if(!name||mutating||printing)return;
+   if(technicianDialog.open)technicianDialog.close();
    showModal('Delete technician name','LABELS & PRINTING / QA STICKERS',`<div class="modal-body"><p>Delete <strong>${esc(name)}</strong> from the saved technician names?</p><p class="section-note">The current QA sticker will reset to blank.</p><p id="qaDeleteNameError" class="form-error" role="alert"></p><div class="modal-actions"><button type="button" class="secondary" id="qaCancelDeleteName">Cancel</button><button type="button" id="qaConfirmDeleteName">Delete name</button></div></div>`);
    const confirm=$('qaConfirmDeleteName'),cancel=$('qaCancelDeleteName'),error=$('qaDeleteNameError');
    cancel.onclick=closeModal;window.ApexDeleteControls?.decorate(confirm);

@@ -20,7 +20,11 @@
  const find=raw=>{
   const cleaned=window.ApexAssetLabelQR?.readAssetId(raw)||String(raw||'').trim();
   const value=String(cleaned).trim().toLowerCase();
-  return active().find(a=>String(a.id).trim().toLowerCase()===value);
+  if(!value)return;
+  const exact=active().find(a=>String(a.id).trim().toLowerCase()===value);
+  if(exact)return exact;
+  const matches=visible().filter(a=>[a.serial,a.model,name(a)].some(text=>String(text||'').trim().toLowerCase()===value));
+  return matches.length===1?matches[0]:undefined;
  };
  function message(s,bad=false){if(el('assetLabelsStatus')){el('assetLabelsStatus').textContent=s;el('assetLabelsStatus').dataset.error=bad?'true':'false';}}
  function positionPreview(preview,sheet,w,h){
@@ -35,36 +39,46 @@
  });
  function render(){
   if(!host.isConnected)return;
-  host.innerHTML=`<div class="label-studio apex-asset-label-studio"><div class="ls-heading"><h1>Asset Labels</h1><p>Scan, type or select any inventory or Completed QA asset. Each label prints its Code 128 barcode, Asset ID and real device name—without the APEX Asset Tag heading.</p></div>
+  host.innerHTML=`<div class="label-studio apex-asset-label-studio ls-compact-output"><div class="ls-heading"><h1>Asset Labels</h1></div>
   <div class="ls-grid">
-   <section class="ls-panel"><h2>Choose your assets</h2>
+   <section class="ls-panel"><h2>Find a device</h2>
     <label class="field">Asset source<select id="assetLabelsSource"><option value="all">All assets (including Completed QA)</option><option value="qa">Completed QA only</option><option value="active">Active inventory only</option></select></label>
-    <form id="assetLabelsForm" class="apex-label-search"><label class="field">Scan or type Asset ID<input id="assetLabelsInput" list="assetLabelsOptions" placeholder="Scan any asset barcode, including Completed QA" autocomplete="off" spellcheck="false" required></label><datalist id="assetLabelsOptions">${visible().slice(0,10000).map(a=>'<option value="'+esc(a.id)+'" label="'+esc(name(a))+'"></option>').join('')}</datalist><button class="primary" type="submit">Add asset</button></form>
+    <form id="assetLabelsForm" class="apex-label-search"><label class="field">Scan or search<input id="assetLabelsInput" list="assetLabelsOptions" placeholder="Asset ID, serial or model" title="Scan any asset barcode, including Completed QA" autocomplete="off" spellcheck="false" required></label><datalist id="assetLabelsOptions">${visible().slice(0,10000).map(a=>'<option value="'+esc(a.id)+'" label="'+esc([name(a),a.serial].filter(Boolean).join(' · '))+'"></option>').join('')}</datalist><button class="primary" type="submit">Add asset</button></form>
     <label class="field">Or select a device<select id="assetLabelsPicker"><option value="">Choose an asset…</option>${visible().slice(0,10000).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.id)+' · '+esc(name(a))+(isCompletedQA(a)?' · Completed QA':'')+'</option>').join('')}</select></label>
-    <p class="section-note">Completed QA assets remain archived and retain their original pallet and status. Scanning adds them only to this print batch. Processor, RAM, storage, serial and grade still use saved asset details.</p>
-    <div id="assetLabelsSelection" class="apex-asset-label-selection" aria-live="polite"></div>
-    <div class="ls-inline"><label class="field">Label size<select id="assetLabelsSize">${Object.entries(sizes).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('')}</select></label><label class="field">Printer resolution<select id="assetLabelsDpi"><option value="203">203 dpi</option><option value="300">300 dpi</option><option value="600">600 dpi</option></select></label></div>
-    <div class="apex-asset-label-options"><h3>Customize label contents</h3><p class="section-note">The barcode, Asset ID and device model are always printed. Choose optional details below.</p><div class="ls-field-list" id="assetLabelsFields">
+
+    <nav class="ls-compact-tabs" aria-label="Asset label controls">
+     <button type="button" class="secondary" id="assetLabelsDetailsTab" aria-pressed="true">Label details</button>
+     <button type="button" class="secondary" id="assetLabelsSelectedTab" aria-pressed="false">Selected assets</button>
+    </nav>
+    <div id="assetLabelsSelection" class="apex-asset-label-selection" aria-live="polite" hidden></div>
+    <div class="apex-asset-label-options" id="assetLabelsDetails"><div class="ls-field-list" id="assetLabelsFields">
      <label><input type="checkbox" data-asset-label-field="serial"> Serial number</label>
      <label><input type="checkbox" data-asset-label-field="processor"> Processor / CPU</label>
      <label><input type="checkbox" data-asset-label-field="ram"> RAM</label>
      <label><input type="checkbox" data-asset-label-field="storage"> Storage</label>
      <label><input type="checkbox" data-asset-label-field="condition"> Grade / condition</label></div>
-     <div class="ls-inline"><label class="field">Barcode height<select id="assetLabelsBarcodeHeight"><option value="small">Compact</option><option value="medium">Standard</option><option value="large">Tall</option></select></label><label class="field">Text alignment<select id="assetLabelsAlign"><option value="center">Centre</option><option value="left">Left</option></select></label></div>
+     <details class="ls-detail-format"><summary>Barcode and text settings</summary><div class="ls-inline"><label class="field">Barcode height<select id="assetLabelsBarcodeHeight"><option value="small">Compact</option><option value="medium">Standard</option><option value="large">Tall</option></select></label><label class="field">Text alignment<select id="assetLabelsAlign"><option value="center">Centre</option><option value="left">Left</option></select></label></div>
      <label class="field">Specification text<select id="assetLabelsDetailSize"><option value="compact">Compact</option><option value="normal">Standard</option><option value="large">Large</option></select></label>
-     <p class="section-note">For small labels, fewer details produce larger, more readable text. Missing specification values are omitted automatically.</p></div>
-    <label class="field">Copies per selected asset<input id="assetLabelsCopies" type="number" min="1" max="20" value="1"></label>
-    <p class="section-note">Print at Actual size / 100%, no margins. Match the selected paper size and DPI to your thermal printer.</p>
+     </details></div>
    </section>
-   <section class="ls-panel"><div class="ls-preview-title">LIVE ASSET LABEL PREVIEW</div><div class="ls-preview-surface"><div id="assetLabelsPreview" class="apex-live-label-preview" role="img" aria-label="Exact-size asset label preview"><div id="assetLabelsPreviewSheet"></div></div></div><p id="assetLabelsStatus" class="ls-status" role="status">Select an asset to replace the example label with live inventory data.</p><button type="button" class="secondary" id="assetLabelsFitSize" hidden>Use 60 × 40 mm for all details</button><div class="ls-actions"><button type="button" class="secondary" id="assetLabelsPdf" disabled>Save label PDF</button><button type="button" class="primary" id="assetLabelsPrint" disabled>Print asset labels</button></div></section>
-  </div></div>`;
+   <section class="ls-panel"><h2>Live print preview</h2><div class="ls-preview-surface"><div id="assetLabelsPreview" class="apex-live-label-preview" role="img" aria-label="Exact-size asset label preview"><div id="assetLabelsPreviewSheet"></div></div></div><p id="assetLabelsStatus" class="ls-status" role="status">Select an asset to replace the example label with live inventory data.</p><button type="button" class="secondary" id="assetLabelsFitSize" hidden>Use 60 × 40 mm for all details</button></section>
+  </div><footer class="ls-compact-bar"><div class="ls-stock-controls">    <div class="ls-inline"><label class="field">Label size<select id="assetLabelsSize">${Object.entries(sizes).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('')}</select></label><label class="field">Printer resolution<select id="assetLabelsDpi"><option value="203">203 dpi</option><option value="300">300 dpi</option><option value="600">600 dpi</option></select></label></div>
+    <label class="field">Copies per asset<input id="assetLabelsCopies" type="number" min="1" max="20" value="1"></label></div><div class="ls-actions"><button type="button" class="secondary" id="assetLabelsPdf" disabled>Save PDF</button><button type="button" class="primary" id="assetLabelsPrint" disabled>Print asset labels</button></div></footer></div>`;
+  function showSelection(show){
+   el('assetLabelsSelection').hidden=!show;
+   el('assetLabelsDetails').hidden=show;
+   el('assetLabelsSelectedTab').setAttribute('aria-pressed',String(show));
+   el('assetLabelsDetailsTab').setAttribute('aria-pressed',String(!show));
+  }
+  el('assetLabelsSelectedTab').onclick=()=>showSelection(true);
+  el('assetLabelsDetailsTab').onclick=()=>showSelection(false);
   el('assetLabelsForm').onsubmit=e=>{e.preventDefault();add(el('assetLabelsInput').value);el('assetLabelsInput').value='';el('assetLabelsInput').focus();};
   el('assetLabelsPicker').onchange=e=>{if(e.target.value)add(e.target.value);e.target.value='';};
   el('assetLabelsSource').value=sourceFilter;
   el('assetLabelsSource').onchange=e=>{
    sourceFilter=e.target.value;
    const list=visible().slice(0,10000);
-   el('assetLabelsOptions').innerHTML=list.map(a=>'<option value="'+esc(a.id)+'" label="'+esc(name(a))+'"></option>').join('');
+   el('assetLabelsOptions').innerHTML=list.map(a=>'<option value="'+esc(a.id)+'" label="'+esc([name(a),a.serial].filter(Boolean).join(' · '))+'"></option>').join('');
    el('assetLabelsPicker').innerHTML='<option value="">Choose an asset…</option>'+list.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.id)+' · '+esc(name(a))+(isCompletedQA(a)?' · Completed QA':'')+'</option>').join('');
    draw();
   };
@@ -83,7 +97,7 @@
  }
  function add(raw){
   const asset=find(raw);
-  if(!asset){message('Asset was not found in Inventory. Refresh your inventory or check the scanned ID.',true);return;}
+  if(!asset){message('No unique asset found. Scan an Asset ID, enter a serial number, or choose a device from the list.',true);return;}
   if(!String(asset.model||'').trim()){message('Asset '+asset.id+' has no saved model. Set its model in Device Details before printing.',true);return;}
   if(!selected.includes(asset.id)&&selected.length>=100){message('Select up to 100 assets in one print batch.',true);return;}
   if(!selected.includes(asset.id))selected.push(asset.id);
@@ -101,6 +115,7 @@
   return {type:'assetDevice',records:list.flatMap(a=>Array.from({length:num},()=>({id:a.id,manufacturer:a.manufacturer,model:a.model,serial:a.serial,processor:a.processor,ram:a.ram,storage:a.storage,condition:a.condition}))),size:el('assetLabelsSize').value,dpi:Number(el('assetLabelsDpi').value),assetOptions:{fields:[...prefs.fields],barcodeHeight:prefs.barcodeHeight,align:prefs.align,detailSize:prefs.detailSize},preview};
  }
  function draw(){
+  if(el('assetLabelsSelectedTab'))el('assetLabelsSelectedTab').textContent='Selected assets ('+selected.length+')';
   if(!host.querySelector('#assetLabelsSelection'))return;
   const assets=records(),count=copies(),valid=!!assets?.length&&!!count&&assets.length*count<=300&&!busy;
   el('assetLabelsSelection').innerHTML=selected.length?selected.map(id=>{const a=active().find(x=>x.id===id);return '<div class="apex-asset-label-row"><span><strong>'+esc(id)+'</strong><small>'+esc(a?name(a):'Asset unavailable')+'</small></span><button type="button" class="secondary" data-remove-label-asset="'+esc(id)+'">Remove</button></div>';}).join(''):'<p class="section-note">No assets selected yet.</p>';
