@@ -100,3 +100,22 @@ test('wider designs survive without exposing unknown stock to the 4.4.93 setting
   assert.deepEqual(store.read(file).templates,[wide]);
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
+
+test('width steps change the actual barcode by one whole printer dot per module',()=>{
+ require('../src/renderer/asset-label-barcode');
+ const design=D.preset('barcode','75x35');
+ design.name='Back Market SKU';
+ const barcode=design.elements[0];
+ Object.assign(barcode,{x:8,w:44,value:'HP-L-70-99-8-512-6'});
+ let steps=D.barcodeWidthSteps(design,barcode.id,{},globalThis);
+ assert.equal(steps.current.dots,1);
+ assert.equal(steps.narrower,null);
+ assert(steps.wider);
+ Object.assign(barcode,steps.wider);
+ steps=D.barcodeWidthSteps(design,barcode.id,{},globalThis);
+ assert.equal(steps.current.dots,2);
+ assert.equal(steps.wider,null);
+ assert(steps.narrower);
+ Object.assign(barcode,steps.narrower);
+ assert.equal(D.barcodeWidthSteps(design,barcode.id,{},globalThis).current.dots,1);
+});

@@ -40,6 +40,25 @@
   barcode.x=left;barcode.w=right-left;barcode.barcodeWidthPct=100;
   return normalise(design);
  }
+ function barcodeWidthSteps(raw,id,record,encoders=globalThis){
+  const design=normalise(raw),barcode=design.elements.find(e=>e.id===id&&e.type==='barcode');
+  if(!barcode)return {};
+  const current=geometry(barcode,record,design.dpi,encoders,isBackMarket(design.name));
+  const step=current.nextWidth-current.width;
+  let widerArea=barcode;
+  try{
+   const fit=fitBarcode(design,id).elements.find(e=>e.id===id);
+   if(fit.w>widerArea.w)widerArea=fit;
+  }catch{/* The current box is available even if nearby elements prevent widening it. */}
+  function resize(dots,area){
+   const width=Math.ceil((dots*step-1e-8)*1000)/1000;
+   if(dots<1||width>area.w+.000001)return null;
+   const center=barcode.x+barcode.w/2;
+   const x=Math.max(area.x,Math.min(center-width/2,area.x+area.w-width));
+   return {x,w:width,barcodeWidthPct:100};
+  }
+  return {current,narrower:resize(current.dots-1,barcode),wider:resize(current.dots+1,widerArea)};
+ }
  function markup(raw,record={},dpi,encoders=globalThis){const t=normalise(raw);return '<div class="apex-label-stock designer-label">'+t.elements.map(e=>{
   let content='';if(e.type==='text')content='<div class="ld-text">'+esc(value(e.value,record))+'</div>';
   else if(['barcode','qr'].includes(e.type)){const g=geometry(e,record,dpi||t.dpi,encoders,isBackMarket(t.name));content='<div class="ld-code">'+g.svg+'</div>'+(e.type==='barcode'&&e.human?'<div class="ld-human">'+esc(g.content)+'</div>':'');}
@@ -70,5 +89,5 @@
   const start=code==='barcode'?14:5,step=(h-start-1)/fields.length;
   fields.forEach((field,i)=>t.elements.push({...element('text',w,h,'field-'+i),x:offset,y:start+i*step,w:w-offset-1,h:step-.2,value:'{'+(map[field]||field)+'}',fontSize:7,align:'left'}));return normalise(t);
  }
- return {sizes,fonts,fields,isBackMarket,normalise,value,geometry,fitBarcode,markup,applyLayout,mount,problems,element,preset,fromLegacy};
+ return {sizes,fonts,fields,isBackMarket,normalise,value,geometry,fitBarcode,barcodeWidthSteps,markup,applyLayout,mount,problems,element,preset,fromLegacy};
 });

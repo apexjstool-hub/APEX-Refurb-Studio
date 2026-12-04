@@ -48,3 +48,21 @@
  .ld-studio.ld-print-view .ld-print-setup{grid-column:2;grid-row:1 / span 3;margin:0}
  .ld-studio.ld-print-view .ld-status{grid-column:1}
 }
+
+.ld-studio .ld-layout{gap:10px}
+.ld-studio .ld-layout .ld-panel{padding:10px}
+.ld-studio .ld-toolbar{margin-bottom:7px}
+.ld-studio .ld-stage{min-height:clamp(190px,41vh,340px);padding:14px}
+.ld-studio .ld-saved{margin-bottom:12px}
+.ld-studio .ld-add{margin-bottom:12px}
+.ld-studio .ld-inspector-tabs{display:flex;gap:4px;margin-bottom:8px}
+.ld-studio .ld-inspector-tabs button{flex:1;padding:5px}
+.ld-studio .ld-inspector-tabs button[aria-pressed="true"]{border-color:var(--accent);background:var(--panel2)}
+.ld-studio .ld-advanced-bars{margin-top:8px}
+.ld-studio .ld-advanced-bars summary{cursor:pointer;color:var(--muted);font-size:12px}
+.ld-studio .ld-barcode-sizing{padding:8px;margin-bottom:5px}
+.ld-studio .ld-output-bar{position:sticky;bottom:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 11px;background:var(--panel);border:1px solid var(--line);border-radius:9px}
+.ld-studio .ld-output-stock{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ld-studio .ld-output-stock .field{display:flex;align-items:center;gap:5px;margin:0;white-space:nowrap}
+.ld-studio .ld-output-stock select{width:auto;margin:0;padding:5px}
+.ld-studio #lsSaveStatus{margin:3px 0;min-height:0}
