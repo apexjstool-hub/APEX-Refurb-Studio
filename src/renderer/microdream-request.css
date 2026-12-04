@@ -165,8 +165,8 @@
 .md-print-dialog .field{margin:0}
 .md-print-dialog .field select{min-height:34px;margin-top:4px;padding:5px 10px}
 .md-print-preview{margin-top:8px;padding:8px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;overflow:auto;text-align:center}
-.md-print-preview .md-return-sheet{box-shadow:0 0 0 1px #0002}
-.md-print-preview .md-return-sheet-a4{zoom:.33}
+.md-print-preview .md-label-surface{width:max-content;margin:auto;box-shadow:0 0 0 1px #0002}
+.md-print-preview .md-label-surface-a4{zoom:.33}
 .md-print-preview iframe{display:block;width:100%;height:min(52vh,490px);border:0}
 .md-print-dialog .md-reference-actions{margin-top:8px;padding-top:8px;gap:6px}
 .md-print-dialog [hidden]{display:none!important}

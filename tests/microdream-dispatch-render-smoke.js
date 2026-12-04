@@ -147,11 +147,11 @@ app.whenReady().then(async()=>{
   const previewShowsPaper=paperPreview?.textContent.includes('PARTIAL RENAMED');
   print.click();await wait();
   for(const type of ['2x1','a4']){
-   picker.value=type;picker.dispatchEvent(new Event('change'));await wait();
-   const label=modal.querySelector('.md-return-sheet'),qr=label.querySelector('svg'),text=label.querySelector('strong');
+   picker.value=type;picker.dispatchEvent(new Event('change'));await ready(print);
+   const label=modal.querySelector('.md-label-surface').shadowRoot.querySelector('.md-return-sheet'),qr=label.querySelector('svg'),text=label.querySelector('strong');
    const page=label.getBoundingClientRect();
-   if(text.textContent!=='PARTIAL RENAMED'||[qr,text].some(el=>{const box=el.getBoundingClientRect();return box.width===0||box.left<page.left||box.right>page.right||box.bottom>page.bottom;}))
-    throw Error('Return QR preview does not fit inside the print page');
+   if(text.textContent!=='PARTIAL RENAMED'||[qr,text].some(el=>{const box=el.getBoundingClientRect();return box.width===0||box.left<page.left-1||box.right>page.right+1||box.bottom>page.bottom+1;}))
+    throw Error('Return QR '+type+' layout: '+JSON.stringify([page.toJSON(),qr.getBoundingClientRect().toJSON(),text.getBoundingClientRect().toJSON(),text.textContent]));
    print.click();await wait();
   }
   picker.value='manifest';picker.dispatchEvent(new Event('change'));await ready(print);

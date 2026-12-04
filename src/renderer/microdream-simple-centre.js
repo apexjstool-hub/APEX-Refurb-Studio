@@ -204,7 +204,20 @@
      job=null;print.disabled=pdf.disabled=true;edit.hidden=type!=='paperwork';hint.textContent='Loading preview…';preview.replaceChildren();
      try{
       if(type==='2x1'||type==='a4'){
-       preview.innerHTML=window.ApexAssignmentDocuments.microdreamLabelMarkup({name:record.reference,assets:record.manifest},type);
+       const label=document.createElement('div');
+       label.className='md-label-surface md-label-surface-'+type;
+       const surface=label.attachShadow({mode:'open'});
+       surface.innerHTML=window.ApexAssignmentDocuments.microdreamLabelMarkup({name:record.reference,assets:record.manifest},type);
+       const stylesheet=document.createElement('link');
+       stylesheet.rel='stylesheet';stylesheet.href='microdream-label.css';
+       const styled=new Promise((resolve,reject)=>{
+        stylesheet.onload=resolve;
+        stylesheet.onerror=()=>reject(Error('Could not load the label print layout.'));
+       });
+       surface.prepend(stylesheet);
+       preview.append(label);
+       await styled;
+       if(current!==attempt||!host.isConnected)return;
        job={kind:'microdream',name:record.id,document:'barcode',size:type};
       }else{
        const manifest=type==='manifest'?record:undefined;
