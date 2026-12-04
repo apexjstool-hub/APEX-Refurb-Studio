@@ -126,7 +126,8 @@
 .md-reference-tabs{display:flex;gap:8px;margin:12px 0}
 .md-reference-tabs button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 .md-reference-list th[scope="row"]{text-align:left}
-.md-reference-list select{min-width:100px}
+.md-reference-list .md-reference-action-cell{text-align:right;width:1%;white-space:nowrap}
+.md-reference-list .md-reference-action-cell select{min-width:112px;max-width:176px;min-height:36px;padding:6px 10px;vertical-align:middle}
 .md-reference-status{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap}
 .md-reference-empty{color:var(--muted);margin:12px 0}
 #mdDispatchDraft{margin-top:14px;padding:0 12px 12px;border:1px solid var(--line);border-radius:8px}

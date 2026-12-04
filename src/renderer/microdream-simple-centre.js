@@ -304,18 +304,18 @@
    find('#mdOverviewCount').textContent=counts.references+' active '+(counts.references===1?'reference':'references')+' · '+counts.devices+' '+(counts.devices===1?'device':'devices');
    onSummary?.(counts);
    for(const name of ['active','history'])find('[data-md-action="'+name+'"]').setAttribute('aria-pressed',String(tab===name));
-   const row=(title,stateText,devices,pallets,action)=>'<tr><th scope="row">'+esc(title)+'</th><td><span class="md-reference-status">'+esc(stateText)+'</span></td><td>'+devices+'</td><td>'+pallets+'</td><td>'+action+'</td></tr>';
+   const row=(title,stateText,devices,pallets,action)=>'<tr><th scope="row">'+esc(title)+'</th><td><span class="md-reference-status">'+esc(stateText)+'</span></td><td>'+devices+'</td><td>'+pallets+'</td><td class="md-reference-action-cell">'+action+'</td></tr>';
    const visible=sent.filter(r=>r.history===(tab==='history'));
    const draftsMarkup=tab==='active'?drafts.map(r=>row(r.reference,'Preparing',r.assetIds.length,(r.sourcePallets||[]).length,
     '<button class="secondary" type="button" data-md-action="load-draft" data-record="'+esc(r.id)+'" aria-expanded="'+same(r.reference,reference)+'">'+(same(r.reference,reference)?'Open':'Open reference')+'</button>')).join(''):'';
    const dispatchedMarkup=visible.map(({record:r,remaining,history})=>{
     const pallets=new Set(r.manifest.map(m=>m.originalPallet).filter(Boolean)).size;
-    const actions=r.dispatchVersion===2?'<label class="sr-only" for="md-actions-'+esc(r.id)+'">Actions for '+esc(r.reference)+'</label><select id="md-actions-'+esc(r.id)+'" data-record="'+esc(r.id)+'"><option value="">Actions</option>'+
+    const actions=r.dispatchVersion===2?'<select aria-label="Actions for '+esc(r.reference)+'" data-record="'+esc(r.id)+'"><option value="">Actions</option>'+
      ['View Assets','View Paperwork','Reprint Paperwork','Reprint Return Label','Dispatch Manifest','Manage Returns','View History','Record Cost','Rename Reference',...(canUndo(r)?['Undo dispatch']:[]),...(r.referenceAliases?.length?['Previous Paperwork']:[])].map(a=>'<option>'+a+'</option>').join('')+'</select>':
      '<button type="button" class="secondary" data-legacy="'+esc(r.id)+'">View dispatch</button>';
     return row(r.reference||r.palletName.slice(4),r.status,history?r.manifest.length:remaining,pallets,actions);
    }).join('');
-   host.innerHTML=draftsMarkup||dispatchedMarkup?'<div class="pl-scroll"><table class="asset-table md-reference-list"><thead><tr><th>Reference</th><th>Status</th><th>Devices</th><th>Source pallets</th><th>Actions</th></tr></thead><tbody>'+draftsMarkup+dispatchedMarkup+'</tbody></table></div>':
+   host.innerHTML=draftsMarkup||dispatchedMarkup?'<div class="pl-scroll"><table class="asset-table md-reference-list"><thead><tr><th>Reference</th><th>Status</th><th>Devices</th><th>Source pallets</th><th class="md-reference-action-cell">Actions</th></tr></thead><tbody>'+draftsMarkup+dispatchedMarkup+'</tbody></table></div>':
     '<p class="md-reference-empty">'+(tab==='active'?'No active references.':'No returned dispatches.')+'</p>';
    host.querySelectorAll('[data-legacy]').forEach(el=>el.onclick=()=>legacyReference(visible.find(x=>x.record.id===el.dataset.legacy).record));
    host.querySelectorAll('select').forEach(el=>el.onchange=()=>{const action=el.value;el.value='';if(action)showReference(visible.find(x=>x.record.id===el.dataset.record).record,action);});
