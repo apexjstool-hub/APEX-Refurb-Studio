@@ -1,5 +1,6 @@
 'use strict';
 const {BrowserWindow,dialog}=require('electron'),fs=require('node:fs'),docs=require('./assignment-documents'),labelOutput=require('./label-output');
+const {printWithDeadline}=require('./label-print-recovery');
 async function renderDocument(input,data){
  if(!input||!['barcode','manifest'].includes(input.document))throw Error('Choose a barcode label or pallet manifest.');
  const names=Array.isArray(input.names)?input.names:[input.name];if(!names.length||names.length>300)throw Error('Select between 1 and 300 locations or pallets.');
@@ -21,7 +22,14 @@ function pdfOptions(document){const [w,h]=docs.sizes[document.size]||[];return (
 async function output(input,parent,data){
  let document;
  try{
-  if(!['print','pdf'].includes(input?.mode))throw Error('Invalid print operation.');
+  if(!['print','pdf','silent'].includes(input?.mode))throw Error('Invalid print operation.');
+  if(input.mode==='silent'&&(input.kind!=='microdream'||input.document!=='barcode'||input.size!=='2x1'||!input.deviceName))
+   throw Error('Choose a printer in Settings → Microdream Printing.');
+  if(input.mode==='silent'){
+   const printers=await parent.webContents.getPrintersAsync();
+   if(!printers.some(printer=>printer.name===input.deviceName))
+    throw Error('The saved label printer is unavailable. Check Settings → Microdream Printing.');
+  }
   document=await renderDocument(input,data);const {window:win,meta,size,dpi}=document,manifest=input.document==='manifest';
   const [w,h]=docs.sizes[size]||[];
   if(input.mode==='pdf'){
@@ -31,6 +39,8 @@ async function output(input,parent,data){
    const pdf=await win.webContents.printToPDF(options);await fs.promises.writeFile(selected.filePath,pdf);return {ok:true,count:meta.assets.length};
   }
   const options=(manifest||size==='a4')?{silent:false,pageSize:'A4',landscape:false,printBackground:true,scaleFactor:100}:labelOutput.printerOptions(w,h,dpi);
+  if(input.mode==='silent')return await printWithDeadline(win.webContents,{...options,silent:true,deviceName:input.deviceName},30000).then(result=>
+   result.ok?{ok:true,count:meta.assets.length}:result);
   return await new Promise(resolve=>win.webContents.print(options,(ok,reason)=>resolve(ok?{ok:true,count:meta.assets.length}:{ok:false,error:reason||'Printing was cancelled.'})));
  }catch(e){return {ok:false,error:e.message};}
  finally{if(document&&!document.window.isDestroyed())document.window.destroy();}

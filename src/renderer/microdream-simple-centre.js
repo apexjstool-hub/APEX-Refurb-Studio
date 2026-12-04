@@ -26,6 +26,35 @@
   const reference=String(raw||'').trim().replace(/^APEX-MD:/i,'').trim();
   return (workflow.resprayPallets||[]).find(r=>r.dispatchVersion===2&&matchesReference(r,reference));
  }
+ const printerKey='apex.microdream.labelPrinter';
+ const savedPrinter=()=>localStorage.getItem(printerKey)||'';
+ function setupPrinterSettings(){
+  const anchor=document.querySelector('#saSettings');
+  if(!anchor)return;
+  const panel=document.createElement('section');panel.id='mdPrinterSettings';
+  panel.innerHTML='<h3>Automatic return labels</h3><p class="section-note">Print one 2 × 1 inch reference QR per dispatch.</p><label class="field">Label printer<select><option value="">Manual printing</option></select></label><div class="md-reference-actions"><button type="button" class="secondary" data-md-load-printers>Load Windows printers</button><button type="button" class="primary" data-md-save-printer disabled>Save printer</button></div><p role="status"></p>';
+  anchor.before(panel);
+  const select=panel.querySelector('select'),hint=panel.querySelector('[role="status"]');
+  const load=panel.querySelector('[data-md-load-printers]'),save=panel.querySelector('[data-md-save-printer]');
+  hint.textContent=savedPrinter()?'Saved printer: '+savedPrinter():'Automatic printing is off.';
+  load.onclick=async()=>{
+   load.disabled=save.disabled=true;hint.textContent='';
+   try{
+    const result=await api.listMicrodreamPrinters();
+    if(!result.ok)throw Error(result.error);
+    select.replaceChildren(new Option('Manual printing',''),...result.printers.map(p=>new Option(p.displayName||p.name,p.name)));
+    select.value=result.printers.some(p=>p.name===savedPrinter())?savedPrinter():'';
+    save.disabled=false;
+    if(!result.printers.length)hint.textContent='No Windows printer queues found.';
+   }catch(e){hint.textContent=e.message||'Could not load printers.';}
+   finally{load.disabled=false;}
+  };
+  save.onclick=()=>{
+   localStorage.setItem(printerKey,select.value);
+   hint.textContent=select.value?'Printer saved on this workstation.':'Automatic printing is off.';
+  };
+ }
+ setupPrinterSettings();
  function mount(detail,onSummary){
   if(!detail||detail.querySelector('#mdSimpleCentre'))return;
   const wrap=document.createElement('section');wrap.id='mdSimpleCentre';wrap.className='md-simple-centre';
@@ -172,6 +201,19 @@
    }catch(e){status(e.message);const hint=[...document.querySelectorAll('.modal-body [role="status"]')].at(-1);if(hint)hint.textContent=e.message;}
    finally{busy=false;}
   }
+  let automaticPrinting=false;
+  async function printToSavedPrinter(r){
+   if(automaticPrinting)return;
+   const deviceName=savedPrinter();
+   if(!deviceName){printReference(r);return;}
+   automaticPrinting=true;
+   try{
+    const result=await api.printAssignment({kind:'microdream',name:r.id,document:'barcode',mode:'silent',size:'2x1',deviceName});
+    if(!result.ok)throw Error(result.error||'Windows did not accept the print job.');
+    status('Return QR sent to '+deviceName+'.');
+   }catch(e){status('Dispatch is saved. '+e.message+' Use Actions → Retry Zebra print to try again.');}
+   finally{automaticPrinting=false;}
+  }
   function printReference(r){
    modal('Print return QR · '+r.reference,'<form class="md-reference-form"><label>Print size<select name="size"><option value="2x1">2 × 1 inch asset label</option><option value="4x2" selected>4 × 2 inch label</option><option value="a4">A4 sheet · large QR</option></select></label><p role="status"></p><button class="primary">Print QR</button></form>',host=>{
     const form=host.querySelector('form'),select=form.elements.size,hint=form.querySelector('[role="status"]'),submit=form.querySelector('button');
@@ -226,7 +268,7 @@
     '<div class="md-reference-actions">'+button('Confirm &amp; print return label','confirm-print','primary')+' '+button('Confirm dispatch','confirm')+'</div></div>',host=>{
     for(const action of ['confirm','confirm-print'])host.querySelector('[data-md-action="'+action+'"]').onclick=()=>change({
      type:'confirmMicrodreamDispatch',reference:r.reference,assetIds:r.assetIds,expectedAssignmentId:r.id,expectedUpdatedAt:r.updatedAt
-    },record=>{reference='';draw();queueMicrotask(async()=>{await refresh();if(action==='confirm-print')printReference(record);});});
+    },record=>{reference='';draw();queueMicrotask(async()=>{await refresh();if(action==='confirm-print')printToSavedPrinter(record);});});
    });
   }
   function scanReturn(){
@@ -279,6 +321,7 @@
    if(action==='View Paperwork'||action==='Reprint Paperwork'){editablePaperwork(r.reference);return;}
    if(action==='Dispatch Manifest'){paperwork(r);return;}
    if(action==='Manage Returns'){returns(r);return;}
+   if(action==='Retry Zebra print'){printToSavedPrinter(r);return;}
    if(action==='Reprint Return Label'){printReference(r);return;}
    if(action==='View Assets'){
     const rows=r.manifest.map(m=>({id:m.assetId,model:m.model,pallet:m.originalPallet,inventory:asset(m.assetId)}));
@@ -321,7 +364,7 @@
    const dispatchedMarkup=visible.map(({record:r,remaining,history})=>{
     const pallets=new Set(r.manifest.map(m=>m.originalPallet).filter(Boolean)).size;
     const actions=r.dispatchVersion===2?'<select aria-label="Actions for '+esc(r.reference)+'" data-record="'+esc(r.id)+'"><option value="">Actions</option>'+
-     ['View Assets','View Paperwork','Reprint Paperwork','Reprint Return Label','Dispatch Manifest','Manage Returns','View History','Record Cost','Rename Reference',...(canUndo(r)?['Undo dispatch']:[]),...(r.referenceAliases?.length?['Previous Paperwork']:[])].map(a=>'<option>'+a+'</option>').join('')+'</select>':
+     ['View Assets','View Paperwork','Reprint Paperwork','Reprint Return Label',...(savedPrinter()?['Retry Zebra print']:[]),'Dispatch Manifest','Manage Returns','View History','Record Cost','Rename Reference',...(canUndo(r)?['Undo dispatch']:[]),...(r.referenceAliases?.length?['Previous Paperwork']:[])].map(a=>'<option>'+a+'</option>').join('')+'</select>':
      '<button type="button" class="secondary" data-legacy="'+esc(r.id)+'">View dispatch</button>';
     return row(r.reference||r.palletName.slice(4),r.status,history?r.manifest.length:remaining,pallets,actions);
    }).join('');

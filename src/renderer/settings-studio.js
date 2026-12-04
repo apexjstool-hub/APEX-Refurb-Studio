@@ -11,6 +11,7 @@
  ['appearance','Appearance','Personalise the entire workspace on this computer.'],
  ['cloud','Cloud & connections','Shared account, trusted hub and cloud synchronisation.'],
  ['devices','Authorised SSDs','Manage approved portable Diagnostics devices.'],
+ ['microdreamPrinting','Microdream Printing','Choose the Windows label printer on this workstation.'],
  ['notifications','Notifications','Configure workstation reminders.'],
  ['automation','Workflow Automation','Create, test and manage safe workshop automation rules.'],
  ['messages','Messaging','Manage message retention and notifications.'],
@@ -30,6 +31,7 @@
  }
  const direct=(id)=>originalNodes.find(n=>n.id===id||n.querySelector('#'+id));
  const append=(id,node)=>{if(node)pages.get(id).append(node);};
+ append('microdreamPrinting',direct('mdPrinterSettings'));
  append('updates',direct('apexUpdateCentre'));append('appearance',direct('saSettings'));
  append('cloud',direct('apexSharedAccountPanel'));append('cloud',direct('apexAdvancedCloudSetup'));append('cloud',direct('apexCloudUrl'));
  append('devices',direct('apexPortableDevices'));append('notifications',direct('apexReminderSettings'));append('notifications',direct('acSettings'));append('automation',direct('automationSettings'));append('messages',direct('apexMessageNotificationSettings'));append('messages',direct('apexConnectMaintenance'));append('backups',direct('reliabilityPanel'));append('intake',direct('verificationPanel'));append('conflicts',direct('conflictPanel'));

@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('apexInventory',Object.freeze({
  microdreamReports:input=>ipcRenderer.invoke('inventory:microdreamReports',input),
  microdreamPreview:input=>ipcRenderer.invoke('inventory:microdreamPreview',input),
  printMicrodreamRequest:input=>ipcRenderer.invoke('inventory:printMicrodreamRequest',input),
+ listMicrodreamPrinters:()=>ipcRenderer.invoke('inventory:listMicrodreamPrinters'),
  printAssignment:input=>ipcRenderer.invoke('inventory:printAssignment',input),
  labelStudioSettings:input=>ipcRenderer.invoke('inventory:labelStudioSettings',input),
  saveLabelPdf:input=>labelOutput('inventory:saveLabelPdf',input),

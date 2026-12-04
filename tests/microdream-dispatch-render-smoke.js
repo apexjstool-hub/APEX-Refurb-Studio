@@ -25,12 +25,15 @@ app.whenReady().then(async()=>{
   const part=(name)=>({id:name,name,qty:1,fitted:0});
   const items=[{...asset('A','IR-551'),location:'LT RESPRAY'},{...asset('B','IR-551'),location:'LT Respray'},{...asset('C','IR-552'),location:'LT Respray'},asset('D','IR-553')];
   const jobs={A:{parts:[part('Respray')]},B:{parts:[part('Respray'),part('Battery')]},C:{parts:[part('Respray')]},D:{parts:[part('Respray')]}};
-  const sent=[];
+  const sent=[],printJobs=[];
   const workflow={jobs,resprayAssignments:[],resprayPallets:[
    {id:'partial',palletName:'REF:PARTIAL',reference:'PARTIAL RENAMED',referenceAliases:['PARTIAL'],dispatchVersion:2,status:'Partially returned',updatedAt:'revision-1',manifest:[{assetId:'R1',returnedAt:'2026-12-03',originalPallet:'X1'},{assetId:'R2',model:'Latitude',originalPallet:'X1'}]},
    {id:'returned',palletName:'REF:RETURNED',reference:'RETURNED',dispatchVersion:2,status:'Returned',manifest:[{assetId:'R3',returnedAt:'2026-12-03',originalPallet:'X2'}]}
   ]};
-  window.api={list:async()=>({ok:true,items}),workflow:async()=>({ok:true,workflow}),workflowAction:async command=>{
+  window.api={listMicrodreamPrinters:async()=>({ok:true,printers:[{name:'ZDesigner ZD421',displayName:'Zebra'}]}),
+   printAssignment:async input=>{printJobs.push(input);return {ok:true};},
+   list:async()=>({ok:true,items}),workflow:async()=>({ok:true,workflow}),workflowAction:async command=>{
+   if(command.type==='confirmMicrodreamDispatch')return {ok:true,dispatch:{id:'zebra-batch',reference:command.reference}};
    if(command.type==='undoMicrodreamDispatch'){
     window.undoCommand=command;
     workflow.resprayPallets=workflow.resprayPallets.filter(r=>r.id!==command.dispatchId);
@@ -92,7 +95,18 @@ app.whenReady().then(async()=>{
   const actions=find('select[data-record="undo-test"]');
   actions.value='Undo dispatch';actions.dispatchEvent(new Event('change'));
   modal.querySelector('[data-md-action="undo"]').click();await wait();
-  return {themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits,selectedReturns,returned:window.returnCommand,undo:window.undoCommand,partialAllowsUndo,actionLayout};
+  const settings=document.querySelector('#mdPrinterSettings');
+  settings.querySelector('[data-md-load-printers]').click();await wait();
+  settings.querySelector('select').value='ZDesigner ZD421';
+  settings.querySelector('[data-md-save-printer]').click();
+  find('[data-md-action="load-draft"]').click();
+  click('review');modal.querySelector('[data-md-action="confirm-print"]').click();await wait();
+  const printActions=find('select[data-record="partial"]');
+  printActions.value='Reprint Return Label';printActions.dispatchEvent(new Event('change'));
+  const printForm=modal.querySelector('form');
+  printForm.elements.size.value='a4';
+  printForm.dispatchEvent(new Event('submit',{cancelable:true}));await wait();
+  return {printJobs,themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits,selectedReturns,returned:window.returnCommand,undo:window.undoCommand,partialAllowsUndo,actionLayout};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
  assert.match(results.locationSummary,/1 added · 1 already included · 1 skipped/);
@@ -101,6 +115,10 @@ app.whenReady().then(async()=>{
  assert(results.sent.every(c=>c.type==='saveResprayAssignment'&&c.referenceWorkspace));
  assert.equal(results.reference,'MD-123');
  assert.equal(results.fits,true);
+ assert.deepEqual(results.printJobs,[
+  {kind:'microdream',name:'zebra-batch',document:'barcode',mode:'silent',size:'2x1',deviceName:'ZDesigner ZD421'},
+  {kind:'microdream',name:'partial',document:'barcode',mode:'print',size:'a4'}
+ ]);
  assert.equal(results.partialAllowsUndo,false);
  assert.deepEqual(results.actionLayout,{label:'Actions for PARTIAL RENAMED',children:1,aligned:'right'});
  assert.deepEqual(results.undo,{type:'undoMicrodreamDispatch',dispatchId:'undo-test',expectedUpdatedAt:'undo-revision'});
