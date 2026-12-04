@@ -2,7 +2,7 @@
    Barcode payload is structured JSON with an explicit assetId and can be scanned back
    into the existing Inventory lookup. No remote QR service or printer driver needed. */
 'use strict';
-const APEX_LABEL_SIZES={'2x1':[50.8,25.4],'50x30':[50,30],'50x25':[50,25],'60x40':[60,40],'40x30':[40,30],'80x30':[80,30]};
+const APEX_LABEL_SIZES={'2x1':[50.8,25.4],'50x30':[50,30],'50x25':[50,25],'60x40':[60,40],'40x30':[40,30],'80x30':[80,30],'75x35':[75,35]};
 let apexLabelChoice='assetDevice',apexLabelSize='2x1',apexLabelData=null,apexLabelCleanup=null,apexLabelDpi=203;
 let apexQuickQA=null,apexQuickBusy=false,apexQuickPreviewObserver=null;
 function quickLabelDate(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}

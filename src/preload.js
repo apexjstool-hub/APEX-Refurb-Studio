@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('apexInventory',Object.freeze({
  updateCheck:()=>ipcRenderer.invoke('inventory:updateCheck'),
  updateDownload:()=>ipcRenderer.invoke('inventory:updateDownload'),
  updateInstall:()=>ipcRenderer.invoke('inventory:updateInstall'),
+ openLabelStudioRollback:()=>ipcRenderer.invoke('inventory:openLabelStudioRollback'),
  onUpdateState:callback=>{if(typeof callback!=='function')return;ipcRenderer.on('apex:update-state',(_evt,state)=>callback(state));},
  connectList:()=>ipcRenderer.invoke('inventory:connectList'),
  connectHistory:recipient=>ipcRenderer.invoke('inventory:connectHistory',recipient),

@@ -2,7 +2,7 @@
 const {BrowserWindow,dialog}=require('electron'),path=require('node:path'),fs=require('node:fs');
 const {withDeadline,printWithDeadline,createOutputGate}=require('./label-print-recovery');
 const outputGate=createOutputGate();
-const sizes={'2x1':[50.8,25.4],'50x25':[50,25],'50x30':[50,30],'60x40':[60,40],'40x30':[40,30],'80x30':[80,30]};
+const sizes={'2x1':[50.8,25.4],'50x25':[50,25],'50x30':[50,30],'60x40':[60,40],'40x30':[40,30],'80x30':[80,30],'75x35':[75,35]};
 function sanitise(input){
  if(!input||!sizes[input.size]||!['asset','assetDevice','refurb','custom','qa'].includes(input.type)||![203,300,600].includes(input.dpi))throw Error('Invalid label settings.');
  const normalise=raw=>{const record={};for(const [key,max] of Object.entries({id:80,manufacturer:90,model:140,serial:90,processor:140,ram:70,storage:140,condition:90,pallet:80}))record[key]=String(raw?.[key]??'').trim().slice(0,max);

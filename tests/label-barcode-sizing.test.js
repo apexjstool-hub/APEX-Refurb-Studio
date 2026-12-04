@@ -70,3 +70,33 @@ test('compact Back Market Code 128 reads back the original value with full quiet
   assert.equal(new Code128Reader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(pixels,width,height)))).getText(),payload);
  }
 });
+
+test('75 mm stock fits a two-dot SKU while leaving an adjacent element in place',()=>{
+ require('../src/renderer/asset-label-barcode');
+ const design=D.preset('barcode','75x35');
+ design.name='Back Market SKU';
+ const barcode=design.elements[0];
+ Object.assign(barcode,{x:8,y:2,w:40,h:12,value:'HP-L-70-99-8-512-6'});
+ const text={...D.element('text',75,35,'caption'),x:4,y:20,w:62,h:6,value:'Caption'};
+ design.elements.push(text);
+ const fitted=D.fitBarcode(design,barcode.id);
+ assert.deepEqual(fitted.elements[1],text);
+ assert.equal(fitted.elements[0].w,73.5);
+ assert.equal(D.geometry(fitted.elements[0],{},203,globalThis,true).dots,2);
+ const busy={...design,elements:[barcode,{...text,x:10,y:5,h:6}]};
+ assert.throws(()=>D.fitBarcode(busy,barcode.id),/Move the barcode clear/);
+});
+
+test('wider designs survive without exposing unknown stock to the 4.4.93 settings reader',()=>{
+ const os=require('node:os'),store=require('../src/label-studio-settings');
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'apex-label-rollback-'));
+ try{
+  const file=path.join(temp,'labels.json');
+  const wide={id:'wide',...D.preset('barcode','75x35')},narrow={id:'standard',...D.preset('barcode')};
+  store.save(file,{templates:[wide,narrow],expectedRevision:0});
+  assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')).templates,[narrow]);
+  assert.deepEqual(store.read(file).templates,[narrow,wide]);
+  store.save(file,{templates:[wide],expectedRevision:1});
+  assert.deepEqual(store.read(file).templates,[wide]);
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});

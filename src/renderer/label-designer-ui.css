@@ -22,3 +22,29 @@
 .ld-studio .ld-barcode-sizing .ld-coordinates .field{margin-bottom:4px}
 .ld-studio .ld-barcode-sizing .ld-coordinates + .ld-caption{font-variant-numeric:tabular-nums}
 .ld-studio .ld-selection .ld-resize{width:2mm;height:2mm;min-height:0;padding:0}
+
+.ld-studio .ld-top{padding:13px 16px;margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px 10px 0 0}
+.ld-studio .ld-top h1{margin-bottom:3px}
+.ld-studio .ld-workspace-tabs{display:flex;gap:7px;padding:8px 12px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px}
+.ld-studio .ld-workspace-tabs button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);background:var(--panel2)}
+.ld-studio .ld-panel{padding:13px}
+.ld-studio .ld-saved .field{margin:8px 0}
+.ld-studio .ld-stock{padding:8px 0;border-block:1px solid var(--line)}
+.ld-studio .ld-stock summary{cursor:pointer;font-size:12px;font-weight:650}
+.ld-studio .ld-toolbar h2{margin:0}
+.ld-studio .ld-stage{min-height:370px}
+.ld-studio .ld-barcode-readout{background:var(--panel);border:1px solid var(--line);border-radius:7px;margin:8px 0;padding:8px}
+.ld-studio .ld-barcode-readout strong{font-size:12px}
+.ld-studio .ld-print-setup{margin-top:10px}
+.ld-studio.ld-print-view .ld-layout{display:block}
+.ld-studio.ld-print-view :is(.ld-library,.ld-inspector,.ld-overlay,.ld-grid){display:none!important}
+.ld-studio.ld-print-view .ld-toolbar .ld-buttons label:has(#ldGrid,#ldSnap){display:none}
+.ld-studio.ld-print-view .ld-paper .ld-object{cursor:default}
+@media(min-width:1080px){.ld-studio .ld-layout{grid-template-columns:210px minmax(300px,1fr) 275px}}
+@media(min-width:1080px){
+ .ld-studio.ld-print-view .ld-center{display:grid;gap:10px 15px;grid-template-columns:minmax(0,1fr) 300px;align-items:start}
+ .ld-studio.ld-print-view .ld-toolbar{grid-column:1;grid-row:1;margin:0}
+ .ld-studio.ld-print-view .ld-stage{grid-column:1;grid-row:2}
+ .ld-studio.ld-print-view .ld-print-setup{grid-column:2;grid-row:1 / span 3;margin:0}
+ .ld-studio.ld-print-view .ld-status{grid-column:1}
+}

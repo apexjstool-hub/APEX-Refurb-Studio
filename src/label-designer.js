@@ -1,6 +1,6 @@
 'use strict';
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ApexLabelDesigner=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
- const sizes={'2x1':[50.8,25.4],'50x25':[50,25],'50x30':[50,30],'60x40':[60,40],'40x30':[40,30],'80x30':[80,30]};
+ const sizes={'2x1':[50.8,25.4],'50x25':[50,25],'50x30':[50,30],'60x40':[60,40],'40x30':[40,30],'80x30':[80,30],'75x35':[75,35]};
  const fonts=['Arial','Segoe UI','Verdana','Tahoma','Trebuchet MS','Georgia','Times New Roman','Courier New'];
  const fields={assetId:'id',manufacturer:'manufacturer',model:'model',serial:'serial',grade:'condition',pallet:'pallet'};
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -23,7 +23,22 @@
   const box=svg.match(/viewBox="0 0 (\d+) (\d+)"/);if(!box)throw Error('Unable to build the code.');const units=Number(box[1]),dot=25.4/dpi,human=e.type==='barcode'&&e.human?e.fontSize*25.4/72*1.2+.5:0;
   const available=e.type==='qr'?Math.min(e.w,e.h):e.w*(e.barcodeWidthPct??100)/100,dots=Math.floor((available+.00001)/(units*dot));if(dots<1)throw Error('Code is too dense. Increase barcode width, DPI or shorten its value.');const width=units*dots*dot,height=e.type==='qr'?width:(e.h-human)*(e.barcodeHeightPct??100)/100;
   if(height<(e.type==='barcode'?3:.3))throw Error('Make the barcode taller or reduce its caption font size.');
-  svg=svg.replace('<svg ',`<svg width="${width.toFixed(5)}mm" height="${height.toFixed(5)}mm" `);return {svg,width,height,dots,content,human};
+  svg=svg.replace('<svg ',`<svg width="${width.toFixed(5)}mm" height="${height.toFixed(5)}mm" `);return {svg,width,height,dots,content,human,nextWidth:(dots+1)*units*dot};
+ }
+ function fitBarcode(raw,id){
+  const design=normalise(raw);
+  const barcode=design.elements.find(e=>e.id===id&&e.type==='barcode');
+  if(!barcode)throw Error('Select a barcode first.');
+  const gap=.75,[stockWidth]=sizes[design.size];
+  const nearby=design.elements.filter(e=>e.id!==id&&e.y<barcode.y+barcode.h&&e.y+e.h>barcode.y);
+  if(nearby.some(e=>e.x<barcode.x+barcode.w&&e.x+e.w>barcode.x)){
+   throw Error('Move the barcode clear of the other elements before fitting it to the stock.');
+  }
+  const left=Math.max(gap,...nearby.filter(e=>e.x+e.w<=barcode.x).map(e=>e.x+e.w+gap));
+  const right=Math.min(stockWidth-gap,...nearby.filter(e=>e.x>=barcode.x+barcode.w).map(e=>e.x-gap));
+  if(right<=left)throw Error('There is no clear space around the barcode.');
+  barcode.x=left;barcode.w=right-left;barcode.barcodeWidthPct=100;
+  return normalise(design);
  }
  function markup(raw,record={},dpi,encoders=globalThis){const t=normalise(raw);return '<div class="apex-label-stock designer-label">'+t.elements.map(e=>{
   let content='';if(e.type==='text')content='<div class="ld-text">'+esc(value(e.value,record))+'</div>';
@@ -55,5 +70,5 @@
   const start=code==='barcode'?14:5,step=(h-start-1)/fields.length;
   fields.forEach((field,i)=>t.elements.push({...element('text',w,h,'field-'+i),x:offset,y:start+i*step,w:w-offset-1,h:step-.2,value:'{'+(map[field]||field)+'}',fontSize:7,align:'left'}));return normalise(t);
  }
- return {sizes,fonts,fields,normalise,value,geometry,markup,applyLayout,mount,problems,element,preset,fromLegacy};
+ return {sizes,fonts,fields,isBackMarket,normalise,value,geometry,fitBarcode,markup,applyLayout,mount,problems,element,preset,fromLegacy};
 });
