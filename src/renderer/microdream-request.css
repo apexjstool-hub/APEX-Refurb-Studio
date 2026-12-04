@@ -187,3 +187,10 @@
 .md-return-controls select{padding:4px 8px;max-width:100%}
 .md-return-footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .md-return-footer span{color:var(--muted)}
+
+.md-reference-status[data-stage]{font-weight:650;border-color:currentColor}
+.md-reference-status[data-stage="awaiting"]{color:light-dark(#744600,#ffd584);background:light-dark(#fff2d0,#422e16)}
+.md-reference-status[data-stage="dispatched"]{color:light-dark(#14603c,#9ee6b9);background:light-dark(#e3f5e9,#193a2a)}
+.md-reference-status[data-stage="returned"]{color:light-dark(#154e92,#b4d7ff);background:light-dark(#e7f1ff,#1b3455)}
+.md-reference-status[data-stage="completed"]{color:var(--muted);background:var(--panel2)}
+[data-md-action="legacy-dispatches"][hidden]{display:none!important}

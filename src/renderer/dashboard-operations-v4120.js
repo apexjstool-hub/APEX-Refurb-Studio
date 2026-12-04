@@ -17,7 +17,7 @@
  const metrics=root.querySelector('.metrics'),hero=root.querySelector('.hero-banner');
  if(metrics)metrics.after(panel);else hero?.after(panel);
  const routeTargets={waitingParts:'parts',waitingRespray:'refurbJobs',readyQc:'qc',dispatched:'dispatch',returned:'dispatch'};
- panel.querySelectorAll('[data-pulse-key]').forEach(b=>b.onclick=()=>setPage(routeTargets[b.dataset.pulseKey]));
+ panel.querySelectorAll('[data-pulse-key]').forEach(b=>b.onclick=()=>{const target=routeTargets[b.dataset.pulseKey];return target==='dispatch'?window.ApexPalletLocations?.open('Microdream'):setPage(target);});
  function paint(){
   const workflow=window.ApexWorkflowSnapshot;
   const pulse=Pulse.calculate(workflow,typeof items!=='undefined'?items:[]);

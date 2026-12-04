@@ -31,8 +31,8 @@ app.whenReady().then(async()=>{
   const jobs={A:{parts:[part('Respray')]},B:{parts:[part('Respray'),part('Battery')]},C:{parts:[part('Respray')]},D:{parts:[part('Respray')]}};
   const sent=[],printJobs=[];
   const workflow={jobs,resprayAssignments:[],resprayPallets:[
-   {id:'partial',palletName:'REF:PARTIAL',reference:'PARTIAL RENAMED',referenceAliases:['PARTIAL'],dispatchVersion:2,status:'Partially returned',updatedAt:'revision-1',manifest:[{assetId:'R1',model:'Latitude',parts:[],returnedAt:'2026-12-03',originalPallet:'X1'},{assetId:'R2',model:'Latitude',parts:[],originalPallet:'X1'}]},
-   {id:'returned',palletName:'REF:RETURNED',reference:'RETURNED',dispatchVersion:2,status:'Returned',manifest:[{assetId:'R3',returnedAt:'2026-12-03',originalPallet:'X2'}]}
+   {id:'partial',palletName:'REF:PARTIAL',reference:'PARTIAL RENAMED',referenceAliases:['PARTIAL'],dispatchVersion:2,status:'Partially returned',updatedAt:'revision-1',manifest:[{assetId:'R1',model:'Latitude',parts:[],returnedAt:'2026-12-03',originalPallet:'X1'},{assetId:'R2',model:'Latitude',parts:[],originalPallet:'X1'},{assetId:'R4',model:'Latitude',parts:[],originalPallet:'X1'}]},
+   {id:'returned',palletName:'REF:RETURNED',reference:'RETURNED',dispatchVersion:2,status:'Completed',manifest:[{assetId:'R3',returnedAt:'2026-12-03',inspectedAt:'2026-12-03',originalPallet:'X2'}]}
   ]};
   window.api={microdreamReports:async()=>({ok:true,reports:[{id:'saved-report',revision:1,document:{fingerprint:'snapshot',jobRef:'PARTIAL RENAMED',rows:[{model:'Dell Latitude',type:'Laptop',language:'Reprint UK',comment:'Respray',quantity:2,received:''}]}}]}),listMicrodreamPrinters:async()=>({ok:true,printers:[{name:'ZDesigner ZD421',displayName:'Zebra'},{name:'Office A4',displayName:'Office A4'}]}),
    printMicrodreamRequest:async input=>{printJobs.push(input);return {ok:true};},
@@ -52,7 +52,13 @@ app.whenReady().then(async()=>{
     workflow.resprayPallets=workflow.resprayPallets.filter(r=>r.id!==command.dispatchId);
     return {ok:true};
    }
-   if(command.type==='returnMicrodreamAssets'){window.returnCommand=command;return {ok:true};}
+   if(command.type==='returnMicrodreamAssets'){
+    window.returnCommand=command;
+    const record=workflow.resprayPallets.find(r=>r.id===command.dispatchId);
+    for(const item of record.manifest)if(command.assetIds.includes(item.assetId))item.returnedAt='2026-12-04';
+    record.status='Returned';
+    return {ok:true};
+   }
    sent.push(command);
    const assignment={id:'draft',palletName:command.palletName,reference:command.reference,
     assetIds:command.assetIds,sourcePallets:['IR-551','IR-552'],updatedAt:String(sent.length)};
@@ -97,12 +103,13 @@ app.whenReady().then(async()=>{
   click('leave');
   const count=find('#mdOverviewCount').textContent;
   const active=find('#mdSimpleReferences').textContent;
-  const reference=find('#mdActiveReference').textContent;
+  const reference=find('#mdActiveReference').firstChild.textContent.trim();
+  const awaitingBadge=find('[data-stage="awaiting"]').textContent;
   click('history');const history=find('#mdSimpleReferences').textContent;
   click('scan-return');
   modal.querySelector('input').value='APEX-MD:PARTIAL';
   modal.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));await wait();
-  const selectedReturns=[...modal.querySelectorAll('[data-stage]:checked')].map(el=>el.value);
+  const crateHasNoCheckboxes=!modal.querySelector('.md-return-list input');
   modal.querySelector('[data-md-action="stage-inspect"]').click();
   const inspect=modal.querySelector('[data-md-action="inspect"]');
   const inspectionStartsDisabled=inspect.disabled;
@@ -111,10 +118,10 @@ app.whenReady().then(async()=>{
   modal.querySelector('#mdInspectionConfirmed').click();
   const inspectionCanComplete=!inspect.disabled;
   modal.querySelector('[data-md-action="stage-return"]').click();
-  modal.querySelector('thead input').click();
   modal.querySelector('[data-md-action="return"]').click();await wait();
   click('active');
   const openReference=id=>find('[data-md-action="open-reference"][data-record="'+id+'"]').click();
+  const returnedBadge=find('[data-stage="returned"]').textContent;
   openReference('partial');
   const actionLayout={listHidden:find('#mdSimpleReferences').hidden,rows:find('#mdReferenceDetail tbody').rows.length};
   const partialAllowsUndo=Boolean(find('[data-md-action="reference-undo"]'));
@@ -158,7 +165,7 @@ app.whenReady().then(async()=>{
   picker.value='manifest';picker.dispatchEvent(new Event('change'));await ready(print);
   print.click();await wait();
   const manifestJob=printJobs.pop();
-  return {buttonsAligned,previewShowsPaper,inspectionStartsDisabled,inspectionNeedsConfirmation,inspectionCanComplete,dispatchRow,manifestJob,printJobs,noPrinter,jobsBeforePrint,themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits,selectedReturns,returned:window.returnCommand,undo:window.undoCommand,partialAllowsUndo,actionLayout,options,draftPrintOptions};
+  return {buttonsAligned,previewShowsPaper,inspectionStartsDisabled,inspectionNeedsConfirmation,inspectionCanComplete,dispatchRow,manifestJob,printJobs,noPrinter,jobsBeforePrint,themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits,crateHasNoCheckboxes,awaitingBadge,returnedBadge,returned:window.returnCommand,undo:window.undoCommand,partialAllowsUndo,actionLayout,options,draftPrintOptions};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
  assert.match(results.locationSummary,/1 added · 1 already included · 1 skipped/);
@@ -188,16 +195,18 @@ app.whenReady().then(async()=>{
   {kind:'microdream',name:'partial',document:'barcode',mode:'silent',size:'a4',deviceName:'Office A4'}
  ]);
  assert.equal(results.partialAllowsUndo,false);
- assert.deepEqual(results.actionLayout,{listHidden:true,rows:2});
+ assert.deepEqual(results.actionLayout,{listHidden:true,rows:3});
  assert.deepEqual(results.options,['Microdream paperwork','Manifest','Small Zebra label','Large A4 QR']);
  assert.deepEqual(results.draftPrintOptions,[false,true,true,true]);
  assert.deepEqual(results.undo,{type:'undoMicrodreamDispatch',dispatchId:'undo-test',expectedUpdatedAt:'undo-revision'});
- assert.deepEqual(results.selectedReturns,['R2']);
- assert.deepEqual(results.returned,{type:'returnMicrodreamAssets',dispatchId:'partial',expectedUpdatedAt:'revision-1',assetIds:['R2'],destination:'',confirmChecked:false});
+ assert.equal(results.crateHasNoCheckboxes,true);
+ assert.equal(results.awaitingBadge,'Awaiting dispatch');
+ assert.equal(results.returnedBadge,'Returned · awaiting inspection');
+ assert.deepEqual(results.returned,{type:'returnMicrodreamAssets',dispatchId:'partial',expectedUpdatedAt:'revision-1',assetIds:['R2','R4'],destination:'',confirmChecked:false});
  assert.deepEqual(results.headers,['Asset ID','Model','Original pallet']);
  assert.deepEqual(results.assetTable,[['A','Latitude','IR-551'],['C','Latitude','IR-552'],['D','Latitude','IR-553']]);
  assert.deepEqual(results.removeLabels,['Remove asset A from this reference','Remove asset C from this reference','Remove asset D from this reference']);
- assert.equal(results.count,'2 active references · 4 devices');
+ assert.equal(results.count,'2 active references · 5 devices');
  assert.match(results.active,/PARTIAL/);
  assert.doesNotMatch(results.active,/RETURNED/);
  assert.match(results.history,/RETURNED/);
@@ -240,7 +249,7 @@ app.whenReady().then(async()=>{
   form.dispatchEvent(new Event('submit',{cancelable:true}));await new Promise(r=>setTimeout(r,50));
   return {selected,disabledBeforeDestination,label,overview,overviewAligned,request:window.moveRequest};
  })()`);
- assert.deepEqual(move,{selected:['IR-551 ×','IR-552 ×'],disabledBeforeDestination:true,label:'Move 1 pallet',overview:['2','4'],overviewAligned:true,
+ assert.deepEqual(move,{selected:['IR-551 ×','IR-552 ×'],disabledBeforeDestination:true,label:'Move 1 pallet',overview:['2','3'],overviewAligned:true,
   request:{names:['IR-551'],location:'Receiving',expected:[{name:'IR-551',location:'Workshop'}]}});
 
  const appSource=fs.readFileSync(path.join(root,'app.js'),'utf8');

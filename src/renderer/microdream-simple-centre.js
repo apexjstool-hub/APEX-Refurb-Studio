@@ -5,12 +5,23 @@
  const docs=window.ApexMicrodreamDocuments;
  const button=(label,action,style='secondary')=>'<button class="'+style+'" type="button" data-md-action="'+action+'">'+label+'</button>';
  const canUndo=r=>r.dispatchVersion===2&&r.status==='Dispatched'&&r.manifest.every(m=>!m.returnedAt&&!m.inspectedAt);
+ const badge=status=>{
+  const stages={
+   'Awaiting dispatch':['awaiting','Awaiting dispatch'],
+   Dispatched:['dispatched','Dispatched'],
+   'Partially returned':['dispatched','Dispatched'],
+   Returned:['returned','Returned · awaiting inspection'],
+   Completed:['completed','Completed']
+  };
+  const [colour,label]=stages[status]||['completed',status];
+  return '<span class="md-reference-status" data-stage="'+colour+'">'+esc(label)+'</span>';
+ };
  const work=m=>m.parts.map(p=>p.name).join(', ');
  function referenceRows(workflow){
   const records=(workflow.resprayPallets||[]).filter(r=>r.dispatchVersion===2||r.palletName.startsWith('REF:'));
   const sent=records.map(r=>{
    const remaining=['Returned','Completed'].includes(r.status)?0:r.manifest.filter(m=>!m.returnedAt).length;
-   return {record:r,remaining,history:remaining===0};
+   return {record:r,remaining,history:r.dispatchVersion===2?r.status==='Completed':remaining===0};
   });
   const drafts=(workflow.resprayAssignments||[]).filter(r=>r.palletName.startsWith('REF:')&&
    !sent.some(row=>!row.history&&same(row.record.palletName,r.palletName)));
@@ -63,7 +74,7 @@
  function mount(detail,onSummary){
   if(!detail||detail.querySelector('#mdSimpleCentre'))return;
   const wrap=document.createElement('section');wrap.id='mdSimpleCentre';wrap.className='md-simple-centre';
-  wrap.innerHTML='<div class="md-simple-head"><div><h1>Microdream</h1><p id="mdOverviewCount" aria-live="polite">Loading references…</p></div><div>'+button('Scan return','scan-return')+' '+button('New reference','new','primary')+' '+button('Refresh','refresh')+'</div></div>'+
+  wrap.innerHTML='<div class="md-simple-head"><div><h1>Microdream</h1><p id="mdOverviewCount" aria-live="polite">Loading references…</p></div><div>'+button('Scan return','scan-return')+' '+button('New reference','new','primary')+' '+button('Refresh','refresh')+' <button type="button" class="secondary" data-md-action="legacy-dispatches" hidden>Older dispatches</button>'+'</div></div>'+
    '<nav class="md-reference-tabs" aria-label="Microdream references">'+button('Active references','active')+' '+button('History','history')+'</nav><div id="mdSimpleReferences"></div><section id="mdReferenceDetail" hidden></section>'+
    '<p id="mdSimpleMessage" role="status"></p><section id="mdDispatchDraft" hidden><header class="md-reference-header"><h3 id="mdActiveReference"></h3>'+'<div class="md-reference-tabs">'+button('Rename reference','rename')+' '+button('← Back to Microdream','leave')+'</div>'+'</header><form class="md-simple-scan"><label>Pallet number, Asset ID or location<input autocomplete="off" id="mdSimpleScan" placeholder="Scan a pallet, asset or LT Respray"></label><button class="primary">Add scan</button></form><div id="mdSimplePreview"></div></section>';
   const table=detail.querySelector('.pl-location-table-scroll,.pl-location-empty');
@@ -96,7 +107,7 @@
    const r=draft();
    find('#mdDispatchDraft').hidden=!r;
    if(!r)return;
-   find('#mdActiveReference').textContent=r.reference;
+   find('#mdActiveReference').innerHTML=esc(r.reference)+' '+badge('Awaiting dispatch');
    const rows=r.assetIds.map(id=>{
     const inventory=asset(id);
     return {id,inventory,model:inventory?.model,pallet:inventory?.pallet};
@@ -349,14 +360,13 @@
       const record=resolveReturn(result.workflow,input.value);
       if(!record)throw Error('No dispatched Microdream reference matches that scan.');
       state=result.workflow;
-      if(!record.manifest.some(m=>!m.returnedAt))throw Error('This reference has already returned. Open History to manage inspections.');
-      returns(record,true);
+      returns(record);
      }catch(err){hint.textContent=err.message;input.select();}
      finally{busy=false;}
     };
    });
   }
-  function returns(r,selectOutstanding=false){
+  function returns(r){
    const groups={return:[],inspect:[],complete:[]};
    for(const item of r.manifest)groups[item.inspectedAt?'complete':item.returnedAt?'inspect':'return'].push(item);
    const titles={return:'Outstanding',inspect:'Awaiting inspection',complete:'Inspected'};
@@ -364,38 +374,45 @@
     Object.keys(groups).map(stage=>button(titles[stage]+' ('+groups[stage].length+')','stage-'+stage)).join('')+
     '</nav><div class="md-return-list"></div><div class="md-return-controls"></div><p role="status"></p>',host=>{
     const list=host.querySelector('.md-return-list'),controls=host.querySelector('.md-return-controls'),hint=host.querySelector('[role="status"]');
-    function stageView(stage,preselect=false){
-     const rows=groups[stage],selectable=stage!=='complete';
+    function stageView(stage){
+     const rows=groups[stage],selectable=stage==='inspect';
      hint.textContent='';
      for(const key of Object.keys(groups))host.querySelector('[data-md-action="stage-'+key+'"]').setAttribute('aria-pressed',String(key===stage));
      list.innerHTML=rows.length?'<table><thead><tr>'+(selectable?'<th><input type="checkbox" aria-label="Select all devices"></th>':'')+
       '<th>Asset ID</th><th>Model</th><th>Original pallet</th></tr></thead><tbody>'+
-      rows.map(item=>'<tr>'+(selectable?'<td><input type="checkbox" data-stage="'+stage+'" value="'+esc(item.assetId)+'" aria-label="Select asset '+esc(item.assetId)+'"'+(preselect?' checked':'')+'></td>':'')+
+      rows.map(item=>'<tr>'+(selectable?'<td><input type="checkbox" data-stage="'+stage+'" value="'+esc(item.assetId)+'" aria-label="Select asset '+esc(item.assetId)+'"></td>':'')+
        '<th scope="row">'+esc(item.assetId)+'</th><td>'+esc(item.model||'—')+'</td><td>'+esc(item.originalPallet||'Unassigned')+'</td></tr>').join('')+'</tbody></table>':
       '<p class="md-reference-empty">No devices in this stage.</p>';
-     controls.innerHTML=selectable&&rows.length?(stage==='return'?
+     controls.innerHTML=stage!=='complete'&&rows.length?(stage==='return'?
       '<label>Return destination<select><option value="">Previous location</option>'+locations.map(l=>'<option>'+esc(l)+'</option>').join('')+'</select></label>':
       '<label class="md-inspection-check"><input type="checkbox" id="mdInspectionConfirmed"> I inspected and accepted the selected respray work</label>')+
-      '<div class="md-return-footer"><span aria-live="polite"></span>'+button(stage==='return'?'Record returns':'Complete inspections',stage,'primary')+'</div>':'';
-     if(!selectable||!rows.length)return;
+      '<div class="md-return-footer"><span aria-live="polite"></span>'+button(stage==='return'?'Mark crate as returned':'Complete inspections',stage,'primary')+'</div>':'';
+     if(!rows.length||stage==='complete')return;
+     if(stage==='return'){
+      controls.querySelector('span').textContent=rows.length+' outstanding '+(rows.length===1?'device':'devices');
+      controls.querySelector('button').onclick=()=>change({type:'returnMicrodreamAssets',dispatchId:r.id,
+       expectedUpdatedAt:r.updatedAt,assetIds:rows.map(item=>item.assetId),destination:controls.querySelector('select').value,
+       confirmChecked:false},()=>queueMicrotask(refresh));
+      return;
+     }
      const all=list.querySelector('thead input'),checks=[...list.querySelectorAll('[data-stage]')];
      const action=controls.querySelector('button'),confirmation=controls.querySelector('#mdInspectionConfirmed'),count=controls.querySelector('span');
      function update(){
       const selected=checks.filter(input=>input.checked).length;
       all.checked=selected===checks.length;all.indeterminate=selected>0&&selected<checks.length;
       count.textContent=selected+' selected';
-      action.disabled=!selected||(stage==='inspect'&&!confirmation.checked);
+      action.disabled=!selected||!confirmation.checked;
      }
      all.onchange=()=>{for(const input of checks)input.checked=all.checked;update();};
      for(const input of checks)input.onchange=update;
      if(confirmation)confirmation.onchange=update;
-     action.onclick=()=>change({type:stage==='return'?'returnMicrodreamAssets':'inspectMicrodreamAssets',
+     action.onclick=()=>change({type:'inspectMicrodreamAssets',
       dispatchId:r.id,expectedUpdatedAt:r.updatedAt,assetIds:checks.filter(input=>input.checked).map(input=>input.value),
-      destination:stage==='return'?controls.querySelector('select').value:'',confirmChecked:Boolean(confirmation?.checked)},()=>queueMicrotask(refresh));
+      destination:'',confirmChecked:confirmation.checked},()=>queueMicrotask(refresh));
      update();
     }
     for(const stage of Object.keys(groups))host.querySelector('[data-md-action="stage-'+stage+'"]').onclick=()=>stageView(stage);
-    stageView(groups.return.length?'return':groups.inspect.length?'inspect':'complete',selectOutstanding);
+    stageView(groups.return.length?'return':groups.inspect.length?'inspect':'complete');
    },'md-returns-dialog');
   }
   function showReference(r,action){
@@ -435,19 +452,20 @@
    const host=find('#mdSimpleReferences'),counts=summary(state),{sent,drafts}=referenceRows(state);
    find('#mdOverviewCount').textContent=counts.references+' active '+(counts.references===1?'reference':'references')+' · '+counts.devices+' '+(counts.devices===1?'device':'devices');
    onSummary?.(counts);
+   find('[data-md-action="legacy-dispatches"]').hidden=!state.resprayPallets?.some(r=>r.dispatchVersion!==2&&!/^REF:/i.test(r.palletName||''));
    for(const name of ['active','history'])find('[data-md-action="'+name+'"]').setAttribute('aria-pressed',String(tab===name));
-   const row=(title,stateText,devices,pallets,action)=>'<tr><th scope="row">'+esc(title)+'</th><td><span class="md-reference-status">'+esc(stateText)+'</span></td><td>'+devices+'</td><td>'+pallets+'</td><td class="md-reference-action-cell">'+action+'</td></tr>';
+   const row=(title,stateText,devices,pallets,action)=>'<tr><th scope="row">'+esc(title)+'</th><td>'+badge(stateText)+'</td><td>'+devices+'</td><td>'+pallets+'</td><td class="md-reference-action-cell">'+action+'</td></tr>';
    const visible=sent.filter(r=>r.history===(tab==='history'));
    const rowButton=(label,action,id,disabled=false)=>'<button class="secondary" type="button" data-md-action="'+action+'" data-record="'+esc(id)+'"'+(disabled?' disabled':'')+'>'+label+'</button>';
    const rowActions=buttons=>'<div class="md-row-actions">'+buttons.join('')+'</div>';
-   const draftsMarkup=tab==='active'?drafts.map(r=>row(r.reference,'Preparing',r.assetIds.length,(r.sourcePallets||[]).length,
+   const draftsMarkup=tab==='active'?drafts.map(r=>row(r.reference,'Awaiting dispatch',r.assetIds.length,(r.sourcePallets||[]).length,
     rowActions([rowButton('View devices','load-draft',r.id),rowButton('Dispatch','row-dispatch',r.id,!r.assetIds.length),rowButton('Print','row-draft-print',r.id)]))).join(''):'';
    const dispatchedMarkup=visible.map(({record:r,remaining,history})=>{
     const pallets=new Set(r.manifest.map(m=>m.originalPallet).filter(Boolean)).size;
     const actions=r.dispatchVersion===2?rowActions([rowButton('View devices','open-reference',r.id),
      ...(r.manifest.some(m=>!m.inspectedAt)?[rowButton('Manage returns','row-returns',r.id)]:[]),rowButton('Print','row-print',r.id)]):
      '<button type="button" class="secondary" data-legacy="'+esc(r.id)+'">View dispatch</button>';
-    return row(r.reference||r.palletName.slice(4),r.status,history?r.manifest.length:remaining,pallets,actions);
+    return row(r.reference||r.palletName.slice(4),r.status,history||r.status==='Returned'?r.manifest.length:remaining,pallets,actions);
    }).join('');
    host.innerHTML=draftsMarkup||dispatchedMarkup?'<div class="pl-scroll"><table class="asset-table md-reference-list"><thead><tr><th>Reference</th><th>Status</th><th>Devices</th><th>Source pallets</th><th class="md-reference-action-cell">Actions</th></tr></thead><tbody>'+draftsMarkup+dispatchedMarkup+'</tbody></table></div>':
     '<p class="md-reference-empty">'+(tab==='active'?'No active references.':'No returned dispatches.')+'</p>';
@@ -463,7 +481,7 @@
    const rows=record.manifest.map(m=>({id:m.assetId,model:m.model,pallet:m.originalPallet,inventory:asset(m.assetId)}));
    const outstanding=record.manifest.filter(m=>!m.returnedAt).length;
    page.innerHTML=button('← Back to Microdream','back-references')+
-    '<header class="md-reference-header"><div><h2>'+esc(record.reference)+'</h2><p class="md-reference-count">'+esc(record.status)+' · '+rows.length+' devices · '+outstanding+' outstanding</p></div>'+
+    '<header class="md-reference-header"><div><h2>'+esc(record.reference)+'</h2><p class="md-reference-count">'+badge(record.status)+' · '+rows.length+' devices · '+outstanding+' outstanding</p></div>'+
     '<div class="md-reference-actions">'+(record.manifest.some(m=>!m.inspectedAt)?button('Manage returns','reference-returns','primary'):'')+
     button('Print','reference-print')+
     '<details><summary>Reference details</summary>'+button('History','reference-history')+' '+button('Rename','reference-rename')+' '+button('Record cost','reference-cost')+
@@ -498,6 +516,7 @@
     const record=state.resprayPallets.find(r=>r.id===(control.dataset.record||openedId));
     if(record){if(action==='row-returns')returns(record);else printPreview(record);}
    }
+   if(action==='legacy-dispatches')setPage('dispatch');
    if(action==='new')create();
    if(action==='scan-return')scanReturn();
    if(action==='leave'){reference='';draw();references();}

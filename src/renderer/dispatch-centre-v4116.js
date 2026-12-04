@@ -3,13 +3,15 @@
 (function(){
  const $=id=>document.getElementById(id),root=$('dispatchPage'),D=window.ApexDispatchStatus;
  if(!root||!D)return;
+ $('dispatchBackToMicrodream')?.addEventListener('click',()=>window.ApexPalletLocations?.open('Microdream'));
  let workflow=null,filter='Dispatched',query='',loading=false;
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const format=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('en-GB'):'—';
  const active=()=>currentPage==='dispatch';
  function draw(){
   if(!active())return;
-  const all=D.shipments(workflow||window.ApexWorkflowSnapshot),out=all.filter(x=>x.status==='Dispatched'),returned=all.filter(x=>x.status==='Returned'),completed=all.filter(x=>x.status==='Completed');
+  const snapshot=workflow||window.ApexWorkflowSnapshot;
+  const all=D.shipments({resprayPallets:(snapshot?.resprayPallets||[]).filter(r=>r.dispatchVersion!==2&&!/^REF:/i.test(r.palletName||''))}),out=all.filter(x=>x.status==='Dispatched'),returned=all.filter(x=>x.status==='Returned'),completed=all.filter(x=>x.status==='Completed');
   $('dispatchSummary').innerHTML=[['Out for respray',out.length],['Returned — awaiting inspection',returned.length],['Completed dispatches',completed.length]].map(([label,count])=>'<div><small>'+esc(label)+'</small><strong>'+count+'</strong></div>').join('');
   root.querySelectorAll('[data-dispatch-filter]').forEach(b=>{b.classList.toggle('selected',b.dataset.dispatchFilter===filter);b.setAttribute('aria-pressed',String(b.dataset.dispatchFilter===filter));});
   const q=query.toLowerCase().trim();
