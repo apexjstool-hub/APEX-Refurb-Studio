@@ -41,3 +41,36 @@ test('invalid barcode percentages are rejected to keep print layout predictable'
  const e=D.preset('barcode').elements[0];
  for(const pct of [-1,0,101,NaN])assert.throws(()=>D.normalise({...D.preset('barcode'),elements:[{...e,barcodeWidthPct:pct}]}));
 });
+
+test('Back Market saved labels use spare label space without moving their other artwork',()=>{
+ const t=D.preset('text-barcode');
+ t.name='Back Market';
+ const [heading,barcode]=t.elements;
+ Object.assign(barcode,{x:9,w:31,barcodeWidthPct:65,barcodeHeightPct:60});
+ const improved=D.fromLegacy(t),newBarcode=improved.elements[1];
+ assert.deepEqual(improved.elements[0],heading);
+ assert(newBarcode.w>31);
+ assert.equal(newBarcode.barcodeWidthPct,100);
+ assert.equal(newBarcode.barcodeHeightPct,100);
+ assert.equal(barcode.w,31);
+ assert.deepEqual(D.fromLegacy({...t,name:'Other design'}).elements,t.elements);
+});
+
+test('compact Back Market Code 128 reads back the original value with full quiet zones',()=>{
+ require('../src/renderer/asset-label-barcode');
+ const {BinaryBitmap,Code128Reader,HybridBinarizer,RGBLuminanceSource}=require('@zxing/library');
+ for(const payload of ['123456789012','1234567890123','BM123456789012ab']){
+  const e={...D.preset('barcode').elements[0],value:payload};
+  const normal=D.geometry(e,{},203);
+  const compact=D.geometry(e,{},203,globalThis,true);
+  assert(compact.dots>normal.dots);
+  const modules=Number(compact.svg.match(/viewBox="0 0 (\d+)/)[1]);
+  const width=modules*compact.dots,height=40;
+  const pixels=new Uint8ClampedArray(width*height).fill(255);
+  for(const [,x,w] of compact.svg.matchAll(/<rect x="(\d+)" y="0" width="(\d+)"/g)){
+   assert(+x>=12&&+x+ +w<=modules-12);
+   for(let row=0;row<height;row++)pixels.fill(0,row*width+x*compact.dots,row*width+(+x+ +w)*compact.dots);
+  }
+  assert.equal(new Code128Reader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(pixels,width,height)))).getText(),payload);
+ }
+});

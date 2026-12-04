@@ -4,6 +4,7 @@
  const fonts=['Arial','Segoe UI','Verdana','Tahoma','Trebuchet MS','Georgia','Times New Roman','Courier New'];
  const fields={assetId:'id',manufacturer:'manufacturer',model:'model',serial:'serial',grade:'condition',pallet:'pallet'};
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const isBackMarket=name=>/\bback[\s_-]*market\b/i.test(String(name||''));
  const text=(v,n=1000)=>{const s=String(v??'');if(s.length>n||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(s))throw Error('Label text exceeds the allowed length or contains unsupported characters.');return s;};
  const num=(v,min,max,label)=>{const n=Number(v);if(!Number.isFinite(n)||n<min||n>max)throw Error(label+' is outside its allowed range.');return Math.round(n*1000)/1000;};
  function normalise(raw={}){
@@ -16,9 +17,9 @@
   return {designerVersion:2,name:text(raw.name||'My label',60).trim(),size,dpi:[203,300,600].includes(Number(raw.dpi))?Number(raw.dpi):203,elements};
  }
  function value(source,record={}){return text(source).replace(/\{(assetId|manufacturer|model|serial|grade|pallet)\}/g,(_,key)=>String(record[fields[key]]??''));}
- function geometry(e,record,dpi,encoders=globalThis){
+ function geometry(e,record,dpi,encoders=globalThis,compactNumeric=false){
   const content=e.type==='qr'&&e.payload==='refurb'?encoders.ApexAssetLabelQR.makePayload(record):value(e.value,record);if(!String(content).trim())throw Error('Enter a value for the '+e.type+'.');
-  let svg=e.type==='barcode'?encoders.ApexAssetBarcode.code128Svg(content,{preserveCase:true}):encoders.ApexAssetLabelQR.qrCodeSvg(content);
+  let svg=e.type==='barcode'?encoders.ApexAssetBarcode.code128Svg(content,{preserveCase:true,compactNumeric}):encoders.ApexAssetLabelQR.qrCodeSvg(content);
   const box=svg.match(/viewBox="0 0 (\d+) (\d+)"/);if(!box)throw Error('Unable to build the code.');const units=Number(box[1]),dot=25.4/dpi,human=e.type==='barcode'&&e.human?e.fontSize*25.4/72*1.2+.5:0;
   const available=e.type==='qr'?Math.min(e.w,e.h):e.w*(e.barcodeWidthPct??100)/100,dots=Math.floor((available+.00001)/(units*dot));if(dots<1)throw Error('Code is too dense. Increase barcode width, DPI or shorten its value.');const width=units*dots*dot,height=e.type==='qr'?width:(e.h-human)*(e.barcodeHeightPct??100)/100;
   if(height<(e.type==='barcode'?3:.3))throw Error('Make the barcode taller or reduce its caption font size.');
@@ -26,7 +27,7 @@
  }
  function markup(raw,record={},dpi,encoders=globalThis){const t=normalise(raw);return '<div class="apex-label-stock designer-label">'+t.elements.map(e=>{
   let content='';if(e.type==='text')content='<div class="ld-text">'+esc(value(e.value,record))+'</div>';
-  else if(['barcode','qr'].includes(e.type)){const g=geometry(e,record,dpi||t.dpi,encoders);content='<div class="ld-code">'+g.svg+'</div>'+(e.type==='barcode'&&e.human?'<div class="ld-human">'+esc(g.content)+'</div>':'');}
+  else if(['barcode','qr'].includes(e.type)){const g=geometry(e,record,dpi||t.dpi,encoders,isBackMarket(t.name));content='<div class="ld-code">'+g.svg+'</div>'+(e.type==='barcode'&&e.human?'<div class="ld-human">'+esc(g.content)+'</div>':'');}
   else content='<div class="ld-shape"></div>';
   return '<div class="ld-object ld-'+e.type+'-object" data-ld-id="'+esc(e.id)+'">'+content+'</div>';
  }).join('')+'</div>';}
@@ -46,13 +47,37 @@
   if(kind==='text-barcode'){const total=Math.min(h-2,20),top=(h-total)/2;e=element('text',w,h,'text-1');Object.assign(e,{x:1,y:top,w:w-2,h:5,fontSize:12});elements.push(e);e=element('barcode',w,h,'barcode-1');Object.assign(e,{x:1,y:top+6,w:w-2,h:total-6});elements.push(e);}
   return normalise({name:'My label',size,dpi:203,elements});
  }
- function fromLegacy(raw){if(raw.designerVersion===2)return normalise(raw);const t=preset('blank',raw.size||'2x1'),[w,h]=sizes[t.size];t.name=raw.name||'Imported template';t.dpi=raw.dpi||203;
+ function optimiseBackMarket(t){
+  if(!isBackMarket(t.name))return t;
+  const [width,height]=sizes[t.size],gap=.75;
+  const overlap=(start,end,a,b)=>start<b&&end>a;
+  for(const code of t.elements.filter(e=>e.type==='barcode')){
+   code.barcodeWidthPct=100;
+   code.barcodeHeightPct=100;
+   const others=t.elements.filter(e=>e!==code);
+   const band=others.filter(e=>overlap(code.y-gap,code.y+code.h+gap,e.y,e.y+e.h));
+   if(!band.some(e=>overlap(code.x,code.x+code.w,e.x,e.x+e.w))){
+    const left=Math.max(gap,...band.filter(e=>e.x+e.w<=code.x).map(e=>e.x+e.w+gap));
+    const right=Math.min(width-gap,...band.filter(e=>e.x>=code.x+code.w).map(e=>e.x-gap));
+    if(right-left>code.w){code.x=left;code.w=right-left;}
+   }
+   const column=others.filter(e=>overlap(code.x-gap,code.x+code.w+gap,e.x,e.x+e.w));
+   if(code.h<12&&!column.some(e=>overlap(code.y,code.y+code.h,e.y,e.y+e.h))){
+    const top=Math.max(gap,...column.filter(e=>e.y+e.h<=code.y).map(e=>e.y+e.h+gap));
+    const bottom=Math.min(height-gap,...column.filter(e=>e.y>=code.y+code.h).map(e=>e.y-gap));
+    const taller=Math.min(12,bottom-top);
+    if(taller>code.h){code.y=Math.max(top,Math.min(code.y-(taller-code.h)/2,bottom-taller));code.h=taller;}
+   }
+  }
+  return normalise(t);
+ }
+ function fromLegacy(raw){if(raw.designerVersion===2)return optimiseBackMarket(normalise(raw));const t=preset('blank',raw.size||'2x1'),[w,h]=sizes[t.size];t.name=raw.name||'Imported template';t.dpi=raw.dpi||203;
   if(raw.heading)t.elements.push({...element('text',w,h,'heading'),value:raw.heading,x:1,y:1,w:w-2,h:3,fontSize:7,bold:true});
   const code=raw.code||'qr',offset=code==='qr'?Math.min(h-6,w*.45)+2:1,fields=raw.fields||['id','model','serial'],map={id:'assetId',condition:'grade'};
   if(code==='qr')t.elements.push({...element('qr',w,h,'code'),x:1,y:5,w:Math.min(h-6,w*.45),h:Math.min(h-6,w*.45),payload:'refurb'});
   if(code==='barcode')t.elements.push({...element('barcode',w,h,'code'),x:1,y:5,w:w-2,h:8,value:'{assetId}',fontSize:6});
   const start=code==='barcode'?14:5,step=(h-start-1)/fields.length;
-  fields.forEach((field,i)=>t.elements.push({...element('text',w,h,'field-'+i),x:offset,y:start+i*step,w:w-offset-1,h:step-.2,value:'{'+(map[field]||field)+'}',fontSize:7,align:'left'}));return normalise(t);
+  fields.forEach((field,i)=>t.elements.push({...element('text',w,h,'field-'+i),x:offset,y:start+i*step,w:w-offset-1,h:step-.2,value:'{'+(map[field]||field)+'}',fontSize:7,align:'left'}));return optimiseBackMarket(normalise(t));
  }
  return {sizes,fonts,fields,normalise,value,geometry,markup,applyLayout,mount,problems,element,preset,fromLegacy};
 });
