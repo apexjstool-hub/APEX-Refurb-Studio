@@ -6,7 +6,8 @@
 })(globalThis,function ({isCosmetic,isReplacement,bundledKeyboard}) {
  const active=row=>['Dispatched','Returned','Partially returned'].includes(row.status);
  const same=(a,b)=>String(a??'').trim().toLowerCase()===String(b??'').trim().toLowerCase();
- const types=['confirmMicrodreamDispatch','returnMicrodreamAssets','inspectMicrodreamAssets','recordMicrodreamCost'];
+ const types=['confirmMicrodreamDispatch','returnMicrodreamAssets','inspectMicrodreamAssets','recordMicrodreamCost','renameMicrodreamReference'];
+ const matchesReference=(row,name)=>[row.reference,...(row.referenceAliases||[])].some(value=>same(value,name))||same(row.palletName,'REF:'+name);
  function excluded(state,asset,draftId){
   if(!asset||asset.deletedAt)return 'Asset unavailable';
   const id=asset.id;
@@ -32,6 +33,19 @@
   try{
    const manifestRows=state.resprayPallets;
    let record=manifestRows.find(r=>r.dispatchVersion===2&&r.id===command.dispatchId);
+   if(type==='renameMicrodreamReference'){
+    const draft=state.resprayAssignments.find(r=>r.palletName.startsWith('REF:')&&r.id===command.assignmentId);
+    record=record||draft;
+    if(!record||record.updatedAt!==command.expectedUpdatedAt)throw Error('Reference changed. Refresh and retry.');
+    if(!/^[-A-Za-z0-9/._ ]{1,75}$/.test(reference))throw Error('Enter a valid Microdream reference.');
+    if([...manifestRows,...state.resprayAssignments].some(r=>r!==record&&matchesReference(r,reference)))throw Error('This reference already exists.');
+    const old=record.reference;
+    if(old!==reference)record.referenceAliases=[...new Set([...(record.referenceAliases||[]),old])];
+    record.reference=reference;record.palletName='REF:'+reference;record.updatedAt=now;
+    if(!draft)record.events.push({type,at:now,by,assetIds:[],destination:'',previousReference:old,reference});
+    db.operations=state;
+    return {ok:true,workflow:state,dispatch:draft?undefined:record,assignment:draft?record:undefined};
+   }
    if(type==='recordMicrodreamCost'){
     if(!record||record.updatedAt!==command.expectedUpdatedAt)throw Error('Dispatch changed. Refresh and retry.');
     if(!/^\d{1,7}(?:\.\d{1,2})?$/.test(String(command.cost)))throw Error('Enter a valid GBP amount.');
@@ -43,7 +57,7 @@
     if(assets.some(a=>!a))throw Error('An asset is unavailable. Refresh and review the selection.');
     if(type==='confirmMicrodreamDispatch'){
      if(!/^[-A-Za-z0-9/._ ]{1,75}$/.test(reference))throw Error('Enter a valid Microdream reference.');
-     if(manifestRows.some(r=>same(r.reference,reference)||same(r.palletName,'REF:'+reference)))throw Error('This reference already exists.');
+     if(manifestRows.some(r=>matchesReference(r,reference)))throw Error('This reference already exists.');
      const draft=state.resprayAssignments.find(r=>same(r.palletName,'REF:'+reference));
      if(command.expectedAssignmentId!==undefined&&(!draft||draft.id!==command.expectedAssignmentId||
         draft.updatedAt!==command.expectedUpdatedAt||draft.assetIds.length!==ids.length||draft.assetIds.some((id,i)=>id!==ids[i])))
@@ -58,7 +72,7 @@
       parts:state.jobs[a.id].parts.filter(p=>isCosmetic(p.name)&&p.fitted<p.qty).map(p=>({partId:p.id,name:p.name,qty:p.qty}))
      }));
      record={id:require('node:crypto').randomUUID(),palletName:'REF:'+reference,reference,dispatchVersion:2,
-      status:'Dispatched',dispatchedAt:now,dispatchedBy:by,manifest,events:[]};
+      referenceAliases:draft?.referenceAliases||[],status:'Dispatched',dispatchedAt:now,dispatchedBy:by,manifest,events:[]};
      manifestRows.unshift(record);
      if(draft){
       draft.assetIds=draft.assetIds.filter(id=>!ids.includes(id));
@@ -102,5 +116,5 @@
    return {ok:true,dispatch:record,workflow:state};
   }catch(e){return {ok:false,error:e.message};}
  }
- return {same,active,excluded,types,apply};
+ return {same,active,matchesReference,excluded,types,apply};
 });

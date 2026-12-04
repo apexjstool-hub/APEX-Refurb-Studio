@@ -115,7 +115,7 @@ function apply(state,assets,cmd,by='Administrator'){
   const existing=s.resprayAssignments.find(x=>String(x.palletName||'').toLowerCase()===key);
   if((existing?.id||null)!==(cmd.expectedAssignmentId||null)||String(existing?.updatedAt||'')!==String(cmd.expectedUpdatedAt||''))throw Error('Microdream assignment changed. Refresh before saving.');
   if(s.resprayPallets.some(x=>String(x.palletName||'').toLowerCase()===key&&['Dispatched','Returned'].includes(x.status)))throw Error('This pallet has already been dispatched. Finish the existing shipment first.');
-  if(cmd.referenceWorkspace&&s.resprayPallets.some(r=>require('./microdream-dispatch').same(r.palletName,pallet)||require('./microdream-dispatch').same(r.reference,reference)))throw Error('This reference has already been dispatched.');
+  if(cmd.referenceWorkspace&&[...s.resprayPallets,...s.resprayAssignments.filter(r=>r!==existing)].some(r=>require('./microdream-dispatch').matchesReference(r,reference)))throw Error('This reference has already been dispatched.');
   const ids=Array.isArray(cmd.assetIds)?cmd.assetIds.map(x=>clip(x,80).toUpperCase()):[];
   if(ids.length>300||new Set(ids).size!==ids.length)throw Error('Choose up to 300 different Asset IDs.');
   for(const assetId of ids){
@@ -128,7 +128,7 @@ function apply(state,assets,cmd,by='Administrator'){
    if(occupied||inTransit)throw Error('Asset '+assetId+' is already allocated to another Microdream respray job.');
   }
   const sourcePallets=[...new Set(ids.map(assetId=>clip(assets.find(a=>a.id===assetId)?.pallet,80)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
-  const record={id:existing?.id||uid(),palletName:pallet,reference,assetIds:ids,sourcePallets,updatedAt:stamp(),updatedBy:clip(by,80)};
+  const record={id:existing?.id||uid(),palletName:pallet,reference,referenceAliases:existing?.referenceAliases||[],assetIds:ids,sourcePallets,updatedAt:stamp(),updatedBy:clip(by,80)};
   s.resprayAssignments=existing?s.resprayAssignments.map(x=>x===existing?record:x):[record,...s.resprayAssignments];
   for(const assetId of ids.filter(x=>!(existing?.assetIds||[]).includes(x)))history(s,'Assigned to Microdream',pallet+' · '+reference,assetId,by);
   for(const assetId of (existing?.assetIds||[]).filter(x=>!ids.includes(x)))history(s,'Removed from Microdream assignment',pallet+' · '+reference,assetId,by);

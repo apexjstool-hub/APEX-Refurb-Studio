@@ -103,3 +103,23 @@ test('Pallet Reference projects the active reference across restart and individu
  assert.equal(second.location,'Workshop');
  assert.equal(palletReference(second,restarted.operations),'');
 });
+
+test('Renaming a draft and a dispatched reference preserves membership and old return labels',()=>{
+ const db=fixture();
+ const draft=flow.apply(db.operations,db.items,{type:'saveResprayAssignment',referenceWorkspace:true,
+  palletName:'REF:First',reference:'First',assetIds:['A']});
+ db.operations=draft.workflow;
+ const edited=md.apply(db,{type:'renameMicrodreamReference',assignmentId:draft.assignment.id,
+  expectedUpdatedAt:draft.assignment.updatedAt,reference:'Second'});
+ assert.equal(edited.ok,true,edited.error);
+ assert.deepEqual(edited.assignment.assetIds,['A']);
+ assert.equal(db.items[0].location,'Workshop');
+ const sent=confirm(db,['A'],'Second');
+ const renamed=md.apply(db,{type:'renameMicrodreamReference',dispatchId:sent.dispatch.id,
+  expectedUpdatedAt:sent.dispatch.updatedAt,reference:'Third'});
+ assert.equal(renamed.ok,true,renamed.error);
+ for(const name of ['First','Second','Third'])assert(md.matchesReference(renamed.dispatch,name));
+ assert.equal(db.items[0].pallet,'IR-551');
+ assert.equal(require('../src/dispatch-status-v4116').palletReference(db.items[0],db.operations),'Third');
+ assert.equal(confirm(db,['B'],'First').ok,false);
+});

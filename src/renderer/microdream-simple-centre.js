@@ -1,7 +1,7 @@
 'use strict';
 (function(){
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const {same,excluded}=window.ApexMicrodreamDispatch;
+ const {same,excluded,matchesReference}=window.ApexMicrodreamDispatch;
  const docs=window.ApexMicrodreamDocuments;
  const button=(label,action,style='secondary')=>'<button class="'+style+'" type="button" data-md-action="'+action+'">'+label+'</button>';
  const work=m=>m.parts.map(p=>p.name).join(', ');
@@ -23,14 +23,14 @@
  }
  function resolveReturn(workflow,raw){
   const reference=String(raw||'').trim().replace(/^APEX-MD:/i,'').trim();
-  return (workflow.resprayPallets||[]).find(r=>r.dispatchVersion===2&&same(r.reference,reference));
+  return (workflow.resprayPallets||[]).find(r=>r.dispatchVersion===2&&matchesReference(r,reference));
  }
  function mount(detail,onSummary){
   if(!detail||detail.querySelector('#mdSimpleCentre'))return;
   const wrap=document.createElement('section');wrap.id='mdSimpleCentre';wrap.className='md-simple-centre';
   wrap.innerHTML='<div class="md-simple-head"><div><h1>Microdream</h1><p id="mdOverviewCount" aria-live="polite">Loading references…</p></div><div>'+button('Scan return','scan-return')+' '+button('New reference','new','primary')+' '+button('Refresh','refresh')+'</div></div>'+
    '<nav class="md-reference-tabs" aria-label="Microdream references">'+button('Active references','active')+' '+button('History','history')+'</nav><div id="mdSimpleReferences"></div>'+
-   '<p id="mdSimpleMessage" role="status"></p><section id="mdDispatchDraft" hidden><header class="md-reference-header"><h3 id="mdActiveReference"></h3>'+button('Close reference','leave')+'</header><form class="md-simple-scan"><label>Pallet number, Asset ID or location<input autocomplete="off" id="mdSimpleScan" placeholder="Scan a pallet, asset or LT Respray"></label><button class="primary">Add scan</button></form><div id="mdSimplePreview"></div></section>';
+   '<p id="mdSimpleMessage" role="status"></p><section id="mdDispatchDraft" hidden><header class="md-reference-header"><h3 id="mdActiveReference"></h3>'+'<div class="md-reference-tabs">'+button('Rename reference','rename')+' '+button('Close reference','leave')+'</div>'+'</header><form class="md-simple-scan"><label>Pallet number, Asset ID or location<input autocomplete="off" id="mdSimpleScan" placeholder="Scan a pallet, asset or LT Respray"></label><button class="primary">Add scan</button></form><div id="mdSimplePreview"></div></section>';
   const table=detail.querySelector('.pl-location-table-scroll,.pl-location-empty');
   const toolbar=detail.querySelector('.pl-detail-toolbar');
   if(table){
@@ -70,7 +70,7 @@
    const label=(count,noun)=>count+' '+noun+(count===1?'':'s');
    find('#mdSimplePreview').innerHTML=(scanNote?'<p class="md-scan-result" role="status">'+esc(scanNote)+'</p>':'')+
     '<p class="md-reference-count">'+label(rows.length,'asset')+' · '+label(pallets,'source pallet')+'</p>'+assetTable(rows,true)+
-    (rows.length?'<div class="md-reference-actions">'+button('Generate editable paperwork','paper','primary')+' '+button('Mark as dispatched','review')+'</div>':'');
+    (rows.length?'<div class="md-reference-actions">'+button('Generate editable paperwork','paper','primary')+' '+button('Mark as dispatched','review')+(r.referenceAliases?.length?' '+button('Previous paperwork','previous-paperwork'):'')+'</div>':'');
   }
   async function saveReference(name,assetIds,existing){
    const result=await api.workflowAction({type:'saveResprayAssignment',referenceWorkspace:true,
@@ -177,6 +177,36 @@
     if(!result.ok&&!result.cancelled)status(result.error||'Could not print the return label. Reprint it from Actions.');
    }catch(e){status(e.message||'Could not print the return label.');}
   }
+  function renameReference(record,dispatched=false){
+   modal('Rename Microdream reference','<form class="md-reference-form"><label>Reference name<input required maxlength="75" value="'+esc(record.reference)+'"></label><p role="status"></p><button class="primary">Save name</button></form>',host=>{
+    const form=host.querySelector('form'),input=form.querySelector('input'),hint=form.querySelector('[role="status"]');
+    input.focus();input.select();
+    form.onsubmit=async e=>{
+     e.preventDefault();if(busy)return;
+     const name=input.value.trim();
+     if(!/^[-A-Za-z0-9/._ ]{1,75}$/.test(name)){hint.textContent='Enter a valid Microdream reference.';return;}
+     if(name===record.reference){closeModal();return;}
+     busy=true;
+     try{
+      const result=await api.workflowAction({type:'renameMicrodreamReference',
+       ...(dispatched?{dispatchId:record.id}:{assignmentId:record.id}),
+       expectedUpdatedAt:record.updatedAt,reference:name});
+      if(!result.ok)throw Error(result.error||'Could not rename this reference.');
+      state=result.workflow;
+      if(!dispatched)reference=result.assignment.reference;
+      closeModal();draw();references();status('Reference renamed to '+name+'.');
+     }catch(err){hint.textContent=err.message;}
+     finally{busy=false;}
+    };
+   });
+  }
+  async function previousPaperwork(record){
+   if(busy)return;
+   busy=true;
+   try{await window.ApexMicrodreamRequests.openPreviousReferences(record.referenceAliases||[]);}
+   catch(e){status(e.message);}
+   finally{busy=false;}
+  }
   function review(){
    const r=draft();
    if(!r?.assetIds.length)return;
@@ -224,6 +254,8 @@
    });
   }
   function showReference(r,action){
+   if(action==='Rename Reference'){renameReference(r,true);return;}
+   if(action==='Previous Paperwork'){previousPaperwork(r);return;}
    if(action==='View Paperwork'||action==='Reprint Paperwork'){editablePaperwork(r.reference);return;}
    if(action==='Dispatch Manifest'){paperwork(r);return;}
    if(action==='Manage Returns'){returns(r);return;}
@@ -242,7 +274,7 @@
      host.querySelector('[data-md-action="cost"]').onclick=()=>change({type:'recordMicrodreamCost',dispatchId:r.id,expectedUpdatedAt:r.updatedAt,cost:host.querySelector('input').value},()=>queueMicrotask(refresh));
     });return;
    }
-   const rows=action==='View History'?r.events.map(e=>[new Date(e.at).toLocaleString(),e.by,e.type.replace(/([A-Z])/g,' $1'),e.assetIds.join(', '),e.destination].filter(Boolean).join(' · ')):
+   const rows=action==='View History'?r.events.map(e=>[new Date(e.at).toLocaleString(),e.by,e.type.replace(/([A-Z])/g,' $1'),e.assetIds.join(', '),e.previousReference&&e.reference?e.previousReference+' → '+e.reference:e.destination].filter(Boolean).join(' · ')):
     r.manifest.map(m=>[m.assetId,m.manufacturer,m.model,m.serial,m.originalPallet,work(m)].filter(Boolean).join(' · '));
    modal(action+' · '+r.reference,'<ul>'+rows.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>');
   }
@@ -269,7 +301,7 @@
    const dispatchedMarkup=visible.map(({record:r,remaining,history})=>{
     const pallets=new Set(r.manifest.map(m=>m.originalPallet).filter(Boolean)).size;
     const actions=r.dispatchVersion===2?'<label class="sr-only" for="md-actions-'+esc(r.id)+'">Actions for '+esc(r.reference)+'</label><select id="md-actions-'+esc(r.id)+'" data-record="'+esc(r.id)+'"><option value="">Actions</option>'+
-     ['View Assets','View Paperwork','Reprint Paperwork','Reprint Return Label','Dispatch Manifest','Manage Returns','View History','Record Cost'].map(a=>'<option>'+a+'</option>').join('')+'</select>':
+     ['View Assets','View Paperwork','Reprint Paperwork','Reprint Return Label','Dispatch Manifest','Manage Returns','View History','Record Cost','Rename Reference',...(r.referenceAliases?.length?['Previous Paperwork']:[])].map(a=>'<option>'+a+'</option>').join('')+'</select>':
      '<button type="button" class="secondary" data-legacy="'+esc(r.id)+'">View dispatch</button>';
     return row(r.reference||r.palletName.slice(4),r.status,history?r.manifest.length:remaining,pallets,actions);
    }).join('');
@@ -299,6 +331,8 @@
    if(action==='leave'){reference='';draw();references();}
    if(action==='active'||action==='history'){tab=action;if(tab==='history')reference='';draw();references();}
    if(action==='review')review();
+   if(action==='rename'&&draft())renameReference(draft());
+   if(action==='previous-paperwork'&&draft())previousPaperwork(draft());
    if(action==='paper')editablePaperwork(reference);
    if(action==='open-asset')window.openAsset?.(control.dataset.id);
    if(action==='load-draft'){

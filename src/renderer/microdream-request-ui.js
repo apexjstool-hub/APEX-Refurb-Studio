@@ -50,6 +50,14 @@
   if(!result.ok)throw Error(result.error||'Could not generate paperwork.');
   await preview(result.reports);
  }
- window.ApexMicrodreamRequests=Object.freeze({open,view,openReference});
+ async function openPreviousReferences(names){
+  const results=await Promise.all([...new Set(names)].map(name=>api.microdreamReports({action:'list',pallet:{name:'REF:'+name}})));
+  const error=results.find(result=>!result.ok);
+  if(error)throw Error(error.error||'Could not load previous paperwork.');
+  const reports=[...new Map(results.flatMap(result=>result.reports).map(report=>[report.id,report])).values()];
+  if(!reports.length)throw Error('No paperwork was saved under the previous reference names.');
+  await preview(reports);
+ }
+ window.ApexMicrodreamRequests=Object.freeze({open,view,openReference,openPreviousReferences});
 })();
 

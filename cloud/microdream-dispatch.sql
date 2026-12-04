@@ -12,6 +12,8 @@ declare
  shipments jsonb;
  drafts jsonb;
  draft jsonb;
+ draft_pos integer;
+ previous_ref text;
  shipment jsonb;
  manifest jsonb;
  row_data jsonb;
@@ -36,14 +38,48 @@ begin
  end if;
  actor := coalesce(auth.jwt()->>'email',auth.uid()::text);
  if kind is null or kind not in ('confirmMicrodreamDispatch','returnMicrodreamAssets',
- 'inspectMicrodreamAssets','recordMicrodreamCost') then raise exception 'Invalid Microdream action'; end if;
+ 'inspectMicrodreamAssets','recordMicrodreamCost','renameMicrodreamReference') then raise exception 'Invalid Microdream action'; end if;
  select document into strict w from public.apex_refurb_workflow where singleton_id=1 for update;
  shipments := coalesce(w->'resprayPallets','[]'::jsonb);
  drafts := coalesce(w->'resprayAssignments','[]'::jsonb);
+ if kind='renameMicrodreamReference' then
+  if ref !~ '^[-A-Za-z0-9/._ ]{1,75}$' then raise exception 'Enter a valid Microdream reference'; end if;
+  select x,n-1 into draft,draft_pos from jsonb_array_elements(drafts) with ordinality t(x,n)
+   where x->>'id'=p_command->>'assignmentId' and x->>'palletName' like 'REF:%';
+  select x,n-1 into shipment,shipment_pos from jsonb_array_elements(shipments) with ordinality t(x,n)
+   where x->>'id'=p_command->>'dispatchId' and x->>'dispatchVersion'='2';
+  row_data := coalesce(shipment,draft);
+  if row_data is null or row_data->>'updatedAt' is distinct from p_command->>'expectedUpdatedAt' then
+   raise exception 'Reference changed. Refresh and retry';
+  end if;
+  if exists(select 1 from jsonb_array_elements(shipments||drafts) t(x) where x->>'id'<>row_data->>'id' and
+   (lower(x->>'reference')=lower(ref) or lower(x->>'palletName')=lower('REF:'||ref)
+    or exists(select 1 from jsonb_array_elements_text(coalesce(x->'referenceAliases','[]'::jsonb)) a(name) where lower(name)=lower(ref))))
+  then raise exception 'This reference already exists'; end if;
+  previous_ref := row_data->>'reference';
+  if previous_ref is distinct from ref and not coalesce(row_data->'referenceAliases','[]'::jsonb) ? previous_ref then
+   row_data := row_data||jsonb_build_object('referenceAliases',coalesce(row_data->'referenceAliases','[]'::jsonb)||jsonb_build_array(previous_ref));
+  end if;
+  row_data := row_data||jsonb_build_object('reference',ref,'palletName','REF:'||ref,'updatedAt',at);
+  if shipment_pos is null then
+   draft := row_data;
+   drafts := jsonb_set(drafts,array[draft_pos::text],draft);
+  else
+   shipment := row_data||jsonb_build_object('events',row_data->'events'||jsonb_build_array(
+      jsonb_build_object('type',kind,'previousReference',previous_ref,'reference',ref,'at',at,'by',actor,'assetIds','[]'::jsonb)));
+   shipments := jsonb_set(shipments,array[shipment_pos::text],shipment);
+  end if;
+  w := w||jsonb_build_object('resprayPallets',shipments,'resprayAssignments',drafts);
+  perform set_config('apex.microdream_dispatch_write','on',true);
+  update public.apex_refurb_workflow set document=w,revision=revision+1,updated_at=now(),updated_by=auth.uid() where singleton_id=1;
+  perform set_config('apex.microdream_dispatch_write','off',true);
+  return jsonb_build_object('ok',true,'dispatch',shipment,'assignment',draft,'workflow',w);
+ end if;
  if kind='confirmMicrodreamDispatch' then
   if ref !~ '^[-A-Za-z0-9/._ ]{1,75}$' then raise exception 'Enter a valid Microdream reference'; end if;
   if exists(select 1 from jsonb_array_elements(shipments) t(x)
-   where lower(x->>'reference')=lower(ref) or lower(x->>'palletName')=lower('REF:'||ref)) then
+   where lower(x->>'reference')=lower(ref) or lower(x->>'palletName')=lower('REF:'||ref)
+    or exists(select 1 from jsonb_array_elements_text(coalesce(x->'referenceAliases','[]'::jsonb)) a(name) where lower(name)=lower(ref))) then
    raise exception 'This reference already exists';
   end if;
   select x into draft from jsonb_array_elements(drafts) t(x) where lower(x->>'palletName')=lower('REF:'||ref);
@@ -53,7 +89,7 @@ begin
    or draft->'assetIds' is distinct from ids
   ) then raise exception 'Reference changed. Refresh before dispatching'; end if;
   shipment := jsonb_build_object('id',gen_random_uuid(),'dispatchVersion',2,'palletName','REF:'||ref,
-   'reference',ref,'status','Dispatched','dispatchedAt',at,'dispatchedBy',actor,'events','[]'::jsonb);
+   'reference',ref,'referenceAliases',coalesce(draft->'referenceAliases','[]'::jsonb),'status','Dispatched','dispatchedAt',at,'dispatchedBy',actor,'events','[]'::jsonb);
   manifest := '[]'::jsonb;
  else
   select x,n-1 into shipment,shipment_pos from jsonb_array_elements(shipments) with ordinality t(x,n)
