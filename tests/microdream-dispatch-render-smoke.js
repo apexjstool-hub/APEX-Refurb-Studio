@@ -30,7 +30,8 @@ app.whenReady().then(async()=>{
    {id:'partial',palletName:'REF:PARTIAL',reference:'PARTIAL RENAMED',referenceAliases:['PARTIAL'],dispatchVersion:2,status:'Partially returned',updatedAt:'revision-1',manifest:[{assetId:'R1',returnedAt:'2026-12-03',originalPallet:'X1'},{assetId:'R2',model:'Latitude',originalPallet:'X1'}]},
    {id:'returned',palletName:'REF:RETURNED',reference:'RETURNED',dispatchVersion:2,status:'Returned',manifest:[{assetId:'R3',returnedAt:'2026-12-03',originalPallet:'X2'}]}
   ]};
-  window.api={listMicrodreamPrinters:async()=>({ok:true,printers:[{name:'ZDesigner ZD421',displayName:'Zebra'}]}),
+  window.api={listMicrodreamPrinters:async()=>({ok:true,printers:[{name:'ZDesigner ZD421',displayName:'Zebra'},{name:'Office A4',displayName:'Office A4'}]}),
+   printMicrodreamRequest:async input=>{printJobs.push(input);return {ok:true};},
    printAssignment:async input=>{printJobs.push(input);return {ok:true};},
    list:async()=>({ok:true,items}),workflow:async()=>({ok:true,workflow}),workflowAction:async command=>{
    if(command.type==='confirmMicrodreamDispatch')return {ok:true,dispatch:{id:'zebra-batch',reference:command.reference}};
@@ -47,7 +48,9 @@ app.whenReady().then(async()=>{
    return {ok:true,assignment,workflow};
   }};
   const paperwork=[];
-  window.ApexMicrodreamRequests={openReference:async reference=>{paperwork.push(reference);}};
+  let dispatchPrint;
+  window.ApexMicrodreamRequests={openReference:async (reference,print)=>{if(print)dispatchPrint=print;else paperwork.push(reference);}};
+  const savedReport={reportId:'saved-report',expectedRevision:1,expectedFingerprint:'snapshot'};
   const modal=document.querySelector('#modalContent');
   window.showModal=(_title,_eyebrow,markup)=>{modal.innerHTML=markup;};
   window.closeModal=()=>{modal.innerHTML='';};
@@ -97,19 +100,21 @@ app.whenReady().then(async()=>{
   modal.querySelector('[data-md-action="undo"]').click();await wait();
   find('[data-md-action="load-draft"]').click();
   click('review');modal.querySelector('[data-md-action="confirm"]').click();await wait();
-  const noPrinter={jobs:printJobs.length,dialog:modal.querySelector('select[name="size"]')!==null,status:find('#mdSimpleMessage').textContent};
+  const noPrinter=await dispatchPrint(savedReport);
   const settings=document.querySelector('#mdPrinterSettings');
   settings.querySelector('[data-md-load-printers]').click();await wait();
-  settings.querySelector('select').value='ZDesigner ZD421';
+  settings.querySelector('[name=labelPrinter]').value='ZDesigner ZD421';
+  settings.querySelector('[name=paperworkPrinter]').value='Office A4';
   settings.querySelector('[data-md-save-printer]').click();
   find('[data-md-action="load-draft"]').click();
   click('review');modal.querySelector('[data-md-action="confirm"]').click();await wait();
+  const jobsBeforePrint=printJobs.length;await dispatchPrint(savedReport);
   const printActions=find('select[data-record="partial"]');
   printActions.value='Reprint Return Label';printActions.dispatchEvent(new Event('change'));
   const printForm=modal.querySelector('form');
   printForm.elements.size.value='a4';
   printForm.dispatchEvent(new Event('submit',{cancelable:true}));await wait();
-  return {printJobs,noPrinter,themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits,selectedReturns,returned:window.returnCommand,undo:window.undoCommand,partialAllowsUndo,actionLayout};
+  return {printJobs,noPrinter,jobsBeforePrint,themes,preview,sent,paperwork,locationSummary,reference,count,active,history,assetTable,headers,removeLabels,fits,selectedReturns,returned:window.returnCommand,undo:window.undoCommand,partialAllowsUndo,actionLayout};
  }).toString()+')()');
  assert.notEqual(results.themes[0],results.themes[1],JSON.stringify(results));
  assert.match(results.locationSummary,/1 added · 1 already included · 1 skipped/);
@@ -118,10 +123,11 @@ app.whenReady().then(async()=>{
  assert(results.sent.every(c=>c.type==='saveResprayAssignment'&&c.referenceWorkspace));
  assert.equal(results.reference,'MD-123');
  assert.equal(results.fits,true);
- assert.equal(results.noPrinter.jobs,0);
- assert.equal(results.noPrinter.dialog,false);
- assert.match(results.noPrinter.status,/Set your Zebra/);
+ assert.equal(results.jobsBeforePrint,0);
+ assert.equal(results.noPrinter.ok,false);
+ assert.match(results.noPrinter.error,/Set both printers/);
  assert.deepEqual(results.printJobs,[
+  {reportId:'saved-report',expectedRevision:1,expectedFingerprint:'snapshot',mode:'silent',deviceName:'Office A4'},
   {kind:'microdream',name:'zebra-batch',document:'barcode',mode:'silent',size:'2x1',deviceName:'ZDesigner ZD421'},
   {kind:'microdream',name:'partial',document:'barcode',mode:'print',size:'a4'}
  ]);

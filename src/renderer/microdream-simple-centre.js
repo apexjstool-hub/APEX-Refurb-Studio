@@ -27,16 +27,18 @@
   return (workflow.resprayPallets||[]).find(r=>r.dispatchVersion===2&&matchesReference(r,reference));
  }
  const printerKey='apex.microdream.labelPrinter';
+ const paperworkPrinterKey='apex.microdream.a4Printer';
+ const savedPaperworkPrinter=()=>localStorage.getItem(paperworkPrinterKey)||'';
  const savedPrinter=()=>localStorage.getItem(printerKey)||'';
  function setupPrinterSettings(){
   const anchor=document.querySelector('#saSettings');
   if(!anchor)return;
   const panel=document.createElement('section');panel.id='mdPrinterSettings';
-  panel.innerHTML='<h3>Automatic return labels</h3><p class="section-note">Print one 2 × 1 inch reference QR per dispatch.</p><label class="field">Label printer<select><option value="">Manual printing</option></select></label><div class="md-reference-actions"><button type="button" class="secondary" data-md-load-printers>Load Windows printers</button><button type="button" class="primary" data-md-save-printer disabled>Save printer</button></div><p role="status"></p>';
+  panel.innerHTML='<h3>Dispatch printers</h3><p class="section-note">Dispatch printing sends the paperwork to your A4 printer and one 2 × 1 inch reference QR to your label printer.</p><label class="field">Label printer<select name="labelPrinter"><option value="">Choose label printer</option></select></label><label class="field">A4 paperwork printer<select name="paperworkPrinter"><option value="">Choose A4 printer</option></select></label><div class="md-reference-actions"><button type="button" class="secondary" data-md-load-printers>Load Windows printers</button><button type="button" class="primary" data-md-save-printer disabled>Save printers</button></div><p role="status"></p>';
   anchor.before(panel);
-  const select=panel.querySelector('select'),hint=panel.querySelector('[role="status"]');
+  const select=panel.querySelector('[name=labelPrinter]'),paperwork=panel.querySelector('[name=paperworkPrinter]'),hint=panel.querySelector('[role="status"]');
   const load=panel.querySelector('[data-md-load-printers]'),save=panel.querySelector('[data-md-save-printer]');
-  hint.textContent=savedPrinter()?'Saved printer: '+savedPrinter():'Automatic printing is off.';
+  hint.textContent='A4: '+(savedPaperworkPrinter()||'Choose printer')+' · Label: '+(savedPrinter()||'Choose printer');
   load.onclick=async()=>{
    load.disabled=save.disabled=true;hint.textContent='';
    try{
@@ -44,6 +46,8 @@
     if(!result.ok)throw Error(result.error);
     select.replaceChildren(new Option('Manual printing',''),...result.printers.map(p=>new Option(p.displayName||p.name,p.name)));
     select.value=result.printers.some(p=>p.name===savedPrinter())?savedPrinter():'';
+    paperwork.replaceChildren(new Option('Choose A4 printer',''),...result.printers.map(p=>new Option(p.displayName||p.name,p.name)));
+    paperwork.value=result.printers.some(p=>p.name===savedPaperworkPrinter())?savedPaperworkPrinter():'';
     save.disabled=false;
     if(!result.printers.length)hint.textContent='No Windows printer queues found.';
    }catch(e){hint.textContent=e.message||'Could not load printers.';}
@@ -51,7 +55,8 @@
   };
   save.onclick=()=>{
    localStorage.setItem(printerKey,select.value);
-   hint.textContent=select.value?'Printer saved on this workstation.':'Automatic printing is off.';
+   localStorage.setItem(paperworkPrinterKey,paperwork.value);
+   hint.textContent='Printer settings saved on this workstation.';
   };
  }
  setupPrinterSettings();
@@ -217,6 +222,25 @@
    }catch(e){status('Dispatch is saved. '+e.message+' Use Actions → Retry Zebra print to try again.');}
    finally{automaticPrinting=false;}
   }
+  async function printDispatch(record,request){
+   const a4=savedPaperworkPrinter(),label=savedPrinter();
+   if(!a4||!label)return {ok:false,error:'Set both printers in Settings → Microdream Printing.'};
+   const installed=await api.listMicrodreamPrinters();
+   if(!installed.ok)return installed;
+   if(![a4,label].every(name=>installed.printers.some(printer=>printer.name===name)))
+    return {ok:false,error:'A saved printer is unavailable. Check Settings → Microdream Printing.'};
+   const paperwork=await api.printMicrodreamRequest({...request,mode:'silent',deviceName:a4});
+   if(!paperwork.ok)return {ok:false,error:paperwork.error||'Windows did not accept the paperwork print job.'};
+   try{
+    const result=await api.printAssignment({kind:'microdream',name:record.id,document:'barcode',mode:'silent',size:'2x1',deviceName:label});
+    if(result.ok)return result;
+    return {ok:false,error:'Paperwork was sent. Use Actions → Retry Zebra print for the QR. '+(result.error||'')};
+   }catch(e){return {ok:false,error:'Paperwork was sent. Use Actions → Retry Zebra print for the QR. '+e.message};}
+  }
+  async function openDispatchPaperwork(record){
+   try{await window.ApexMicrodreamRequests.openReference(record.reference,request=>printDispatch(record,request));}
+   catch(e){status('Dispatch is saved. '+e.message+' Open Actions → Print paperwork & QR to try again.');}
+  }
   function printReference(r){
    modal('Print return QR · '+r.reference,'<form class="md-reference-form"><label>Print size<select name="size"><option value="2x1">2 × 1 inch asset label</option><option value="4x2" selected>4 × 2 inch label</option><option value="a4">A4 sheet · large QR</option></select></label><p role="status"></p><button class="primary">Print QR</button></form>',host=>{
     const form=host.querySelector('form'),select=form.elements.size,hint=form.querySelector('[role="status"]'),submit=form.querySelector('button');
@@ -271,7 +295,7 @@
     '<div class="md-reference-actions">'+button('Confirm dispatch','confirm','primary')+'</div></div>',host=>{
     host.querySelector('[data-md-action="confirm"]').onclick=()=>change({
      type:'confirmMicrodreamDispatch',reference:r.reference,assetIds:r.assetIds,expectedAssignmentId:r.id,expectedUpdatedAt:r.updatedAt
-    },record=>{reference='';draw();queueMicrotask(async()=>{await refresh();await printToSavedPrinter(record);});});
+    },record=>{reference='';draw();queueMicrotask(async()=>{await refresh();await openDispatchPaperwork(record);});});
    });
   }
   function scanReturn(){
@@ -324,6 +348,7 @@
    if(action==='View Paperwork'||action==='Reprint Paperwork'){editablePaperwork(r.reference);return;}
    if(action==='Dispatch Manifest'){paperwork(r);return;}
    if(action==='Manage Returns'){returns(r);return;}
+   if(action==='Print paperwork & QR'){openDispatchPaperwork(r);return;}
    if(action==='Retry Zebra print'){printToSavedPrinter(r);return;}
    if(action==='Reprint Return Label'){printReference(r);return;}
    if(action==='View Assets'){
@@ -367,7 +392,7 @@
    const dispatchedMarkup=visible.map(({record:r,remaining,history})=>{
     const pallets=new Set(r.manifest.map(m=>m.originalPallet).filter(Boolean)).size;
     const actions=r.dispatchVersion===2?'<select aria-label="Actions for '+esc(r.reference)+'" data-record="'+esc(r.id)+'"><option value="">Actions</option>'+
-     ['View Assets','View Paperwork','Reprint Paperwork','Reprint Return Label','Retry Zebra print','Dispatch Manifest','Manage Returns','View History','Record Cost','Rename Reference',...(canUndo(r)?['Undo dispatch']:[]),...(r.referenceAliases?.length?['Previous Paperwork']:[])].map(a=>'<option>'+a+'</option>').join('')+'</select>':
+     ['View Assets','View Paperwork','Reprint Paperwork','Print paperwork & QR','Reprint Return Label','Retry Zebra print','Dispatch Manifest','Manage Returns','View History','Record Cost','Rename Reference',...(canUndo(r)?['Undo dispatch']:[]),...(r.referenceAliases?.length?['Previous Paperwork']:[])].map(a=>'<option>'+a+'</option>').join('')+'</select>':
      '<button type="button" class="secondary" data-legacy="'+esc(r.id)+'">View dispatch</button>';
     return row(r.reference||r.palletName.slice(4),r.status,history?r.manifest.length:remaining,pallets,actions);
    }).join('');
