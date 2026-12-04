@@ -30,7 +30,7 @@ jobs:
           if ($pkg.build.publish[0].releaseType -ne 'release') { throw 'Stable GitHub update feed required' }
           gh release view v4.4.88 --repo ${{ github.repository }} --json tagName 2>$null
           if ($LASTEXITCODE -eq 0) { throw 'v4.4.88 already exists; never overwrite a release' }
-          $existing = gh release view v4.4.86 --repo ${{ github.repository }} --json tagName
+          $existing = gh release view v4.4.87 --repo ${{ github.repository }} --json tagName
           if ($LASTEXITCODE -ne 0) { throw 'Existing stable 4.4.86 release missing' }
       - name: Restore public cloud sign-in configuration
         env:
@@ -118,6 +118,6 @@ jobs:
           gh release view v4.4.88 --repo ${{ github.repository }} --json tagName 2>$null
           if ($LASTEXITCODE -eq 0) { throw 'Refusing to replace existing release' }
           $latest = gh release view --repo ${{ github.repository }} --json tagName --jq '.tagName'
-          if ($LASTEXITCODE -ne 0 -or $latest -ne 'v4.4.86') { throw 'Latest stable changed; review before publishing' }
+          if ($LASTEXITCODE -ne 0 -or $latest -ne 'v4.4.87') { throw 'Latest stable changed; review before publishing' }
           gh release create v4.4.88 @files --repo ${{ github.repository }} --target $env:GITHUB_SHA --latest --title 'APEX Management Studio 4.4.88 - Microdream Reference Pages and Labels' --notes 'Open a dedicated Microdream asset list and print return QR labels to the saved Zebra or A4 printer.'
           if ($LASTEXITCODE -ne 0) { throw 'GitHub publication failed' }
