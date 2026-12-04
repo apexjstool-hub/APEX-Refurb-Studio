@@ -47,37 +47,13 @@
   if(kind==='text-barcode'){const total=Math.min(h-2,20),top=(h-total)/2;e=element('text',w,h,'text-1');Object.assign(e,{x:1,y:top,w:w-2,h:5,fontSize:12});elements.push(e);e=element('barcode',w,h,'barcode-1');Object.assign(e,{x:1,y:top+6,w:w-2,h:total-6});elements.push(e);}
   return normalise({name:'My label',size,dpi:203,elements});
  }
- function optimiseBackMarket(t){
-  if(!isBackMarket(t.name))return t;
-  const [width,height]=sizes[t.size],gap=.75;
-  const overlap=(start,end,a,b)=>start<b&&end>a;
-  for(const code of t.elements.filter(e=>e.type==='barcode')){
-   code.barcodeWidthPct=100;
-   code.barcodeHeightPct=100;
-   const others=t.elements.filter(e=>e!==code);
-   const band=others.filter(e=>overlap(code.y-gap,code.y+code.h+gap,e.y,e.y+e.h));
-   if(!band.some(e=>overlap(code.x,code.x+code.w,e.x,e.x+e.w))){
-    const left=Math.max(gap,...band.filter(e=>e.x+e.w<=code.x).map(e=>e.x+e.w+gap));
-    const right=Math.min(width-gap,...band.filter(e=>e.x>=code.x+code.w).map(e=>e.x-gap));
-    if(right-left>code.w){code.x=left;code.w=right-left;}
-   }
-   const column=others.filter(e=>overlap(code.x-gap,code.x+code.w+gap,e.x,e.x+e.w));
-   if(code.h<12&&!column.some(e=>overlap(code.y,code.y+code.h,e.y,e.y+e.h))){
-    const top=Math.max(gap,...column.filter(e=>e.y+e.h<=code.y).map(e=>e.y+e.h+gap));
-    const bottom=Math.min(height-gap,...column.filter(e=>e.y>=code.y+code.h).map(e=>e.y-gap));
-    const taller=Math.min(12,bottom-top);
-    if(taller>code.h){code.y=Math.max(top,Math.min(code.y-(taller-code.h)/2,bottom-taller));code.h=taller;}
-   }
-  }
-  return normalise(t);
- }
- function fromLegacy(raw){if(raw.designerVersion===2)return optimiseBackMarket(normalise(raw));const t=preset('blank',raw.size||'2x1'),[w,h]=sizes[t.size];t.name=raw.name||'Imported template';t.dpi=raw.dpi||203;
+ function fromLegacy(raw){if(raw.designerVersion===2)return normalise(raw);const t=preset('blank',raw.size||'2x1'),[w,h]=sizes[t.size];t.name=raw.name||'Imported template';t.dpi=raw.dpi||203;
   if(raw.heading)t.elements.push({...element('text',w,h,'heading'),value:raw.heading,x:1,y:1,w:w-2,h:3,fontSize:7,bold:true});
   const code=raw.code||'qr',offset=code==='qr'?Math.min(h-6,w*.45)+2:1,fields=raw.fields||['id','model','serial'],map={id:'assetId',condition:'grade'};
   if(code==='qr')t.elements.push({...element('qr',w,h,'code'),x:1,y:5,w:Math.min(h-6,w*.45),h:Math.min(h-6,w*.45),payload:'refurb'});
   if(code==='barcode')t.elements.push({...element('barcode',w,h,'code'),x:1,y:5,w:w-2,h:8,value:'{assetId}',fontSize:6});
   const start=code==='barcode'?14:5,step=(h-start-1)/fields.length;
-  fields.forEach((field,i)=>t.elements.push({...element('text',w,h,'field-'+i),x:offset,y:start+i*step,w:w-offset-1,h:step-.2,value:'{'+(map[field]||field)+'}',fontSize:7,align:'left'}));return optimiseBackMarket(normalise(t));
+  fields.forEach((field,i)=>t.elements.push({...element('text',w,h,'field-'+i),x:offset,y:start+i*step,w:w-offset-1,h:step-.2,value:'{'+(map[field]||field)+'}',fontSize:7,align:'left'}));return normalise(t);
  }
  return {sizes,fonts,fields,normalise,value,geometry,markup,applyLayout,mount,problems,element,preset,fromLegacy};
 });

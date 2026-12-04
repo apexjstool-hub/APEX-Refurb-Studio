@@ -42,18 +42,14 @@ test('invalid barcode percentages are rejected to keep print layout predictable'
  for(const pct of [-1,0,101,NaN])assert.throws(()=>D.normalise({...D.preset('barcode'),elements:[{...e,barcodeWidthPct:pct}]}));
 });
 
-test('Back Market saved labels use spare label space without moving their other artwork',()=>{
+test('Back Market saved labels reopen at the exact dimensions saved',()=>{
  const t=D.preset('text-barcode');
  t.name='Back Market';
- const [heading,barcode]=t.elements;
- Object.assign(barcode,{x:9,w:31,barcodeWidthPct:65,barcodeHeightPct:60});
- const improved=D.fromLegacy(t),newBarcode=improved.elements[1];
- assert.deepEqual(improved.elements[0],heading);
- assert(newBarcode.w>31);
- assert.equal(newBarcode.barcodeWidthPct,100);
- assert.equal(newBarcode.barcodeHeightPct,100);
- assert.equal(barcode.w,31);
- assert.deepEqual(D.fromLegacy({...t,name:'Other design'}).elements,t.elements);
+ Object.assign(t.elements[1],{x:9,w:31,h:11,barcodeWidthPct:85,barcodeHeightPct:60});
+ const saved=D.normalise(t);
+ assert.deepEqual(D.fromLegacy(saved),saved);
+ assert(source.includes('id="ldPrintedBarcodeSize"'));
+ assert(source.includes("coordinates(['w','h'])"));
 });
 
 test('compact Back Market Code 128 reads back the original value with full quiet zones',()=>{

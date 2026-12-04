@@ -17,3 +17,8 @@
 .ld-studio .ld-inspector-inner .ld-center-buttons{margin:8px 0}
 @media(max-width:1250px){.ld-studio .ld-barcode-presets{max-width:600px}}
 @media(max-width:480px){.ld-studio .ld-barcode-presets{grid-template-columns:1fr 1fr}}
+
+.ld-studio .ld-barcode-sizing{margin-top:0}
+.ld-studio .ld-barcode-sizing .ld-coordinates .field{margin-bottom:4px}
+.ld-studio .ld-barcode-sizing .ld-coordinates + .ld-caption{font-variant-numeric:tabular-nums}
+.ld-studio .ld-selection .ld-resize{width:2mm;height:2mm;min-height:0;padding:0}
