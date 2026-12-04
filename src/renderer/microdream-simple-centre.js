@@ -177,10 +177,10 @@
     };
    });
   }
-  function modal(title,body,bind){
-   showModal(title,'MICRODREAM','<div class="modal-body">'+body+'<div class="modal-actions">'+button('Close','close')+'</div></div>');
+  function modal(title,body,bind,compact=''){
+   showModal(title,'MICRODREAM','<div class="modal-body '+compact+'">'+body+(compact?'':'<div class="modal-actions">'+button('Close','close')+'</div>')+'</div>');
    const host=[...document.querySelectorAll('.modal-body')].at(-1);
-   host.querySelector('[data-md-action="close"]').onclick=closeModal;
+   host.querySelector('[data-md-action="close"]')?.addEventListener('click',closeModal);
    bind?.(host);
   }
   function printPreview(record){
@@ -203,12 +203,8 @@
      const current=++attempt, type=picker.value;
      job=null;print.disabled=pdf.disabled=true;edit.hidden=type!=='paperwork';hint.textContent='Loading preview…';preview.replaceChildren();
      try{
-      const frame=document.createElement('iframe');
-      frame.title=picker.selectedOptions[0].textContent+' preview';
       if(type==='2x1'||type==='a4'){
-       const markup=window.ApexAssignmentDocuments.microdreamLabelDocument({name:record.reference,assets:record.manifest},type);
-       frame.setAttribute('sandbox','');frame.srcdoc=markup;
-       frame.className='md-label-preview md-label-preview-'+type;
+       preview.innerHTML=window.ApexAssignmentDocuments.microdreamLabelMarkup({name:record.reference,assets:record.manifest},type);
        job={kind:'microdream',name:record.id,document:'barcode',size:type};
       }else{
        const manifest=type==='manifest'?record:undefined;
@@ -224,10 +220,20 @@
         document=report.document;
         job={reportId:report.id,expectedRevision:report.revision,expectedFingerprint:document.fingerprint};
        }
+       const frame=document.createElement('iframe');
+       frame.title=picker.selectedOptions[0].textContent+' preview';
        frame.className='md-dispatch-preview';frame.src='microdream-print-page.html';
-       frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'apex-microdream-preview',document,manifest},'*'));
+       frame.addEventListener('load',async()=>{
+        try{
+         await frame.contentWindow.renderMicrodreamDocument(document,{manifest,sheetPreview:true});
+         if(current===attempt&&host.isConnected){print.disabled=pdf.disabled=false;hint.textContent='';}
+        }catch(e){if(current===attempt)hint.textContent=e.message||'Could not display the print preview.';}
+       });
+       preview.append(frame);
+       return;
+
       }
-      preview.append(frame);print.disabled=pdf.disabled=false;hint.textContent='';
+      print.disabled=pdf.disabled=false;hint.textContent='';
      }catch(e){if(current===attempt)hint.textContent=e.message;}
     }
     picker.onchange=render;
@@ -245,7 +251,7 @@
     }
     print.onclick=()=>output('silent');pdf.onclick=()=>output('pdf');
     render();
-   });
+   },'md-print-dialog');
   }
   async function change(command,done){
    if(busy)return;
@@ -338,18 +344,46 @@
    });
   }
   function returns(r,selectOutstanding=false){
-   modal('Manage returns · '+r.reference,'<div class="md-simple-rows">'+r.manifest.map(m=>'<label><input type="checkbox" value="'+esc(m.assetId)+'" data-stage="'+(m.inspectedAt?'complete':m.returnedAt?'inspect':'return')+'" '+(m.inspectedAt?'disabled':selectOutstanding&&!m.returnedAt?'checked':'')+'> '+esc(m.assetId)+' · '+esc(m.model)+' · '+(m.inspectedAt?'Inspected':m.returnedAt?'Awaiting inspection':'Outstanding return')+'</label>').join('')+'</div>'+
-    '<label>Return destination <select><option value="">Previous location</option>'+locations.map(l=>'<option>'+esc(l)+'</option>').join('')+'</select></label>'+
-    '<p><label><input type="checkbox" id="mdInspectionConfirmed"> I inspected and accepted the selected respray work</label></p>'+
-    button('Record returned','return','primary')+' '+button('Complete selected inspections','inspect')+'<p role="status"></p>',host=>{
-    for(const [stage,type] of [['return','returnMicrodreamAssets'],['inspect','inspectMicrodreamAssets']]){
-     host.querySelector('[data-md-action="'+stage+'"]').onclick=()=>{
-      const checked=[...host.querySelectorAll('[data-stage]:checked')];
-      if(!checked.length||checked.some(el=>el.dataset.stage!==stage)){host.querySelector('[role="status"]').textContent='Select assets at the same return or inspection stage.';return;}
-      change({type,dispatchId:r.id,expectedUpdatedAt:r.updatedAt,assetIds:checked.map(el=>el.value),destination:stage==='return'?host.querySelector('select').value:'',confirmChecked:host.querySelector('#mdInspectionConfirmed').checked},()=>queueMicrotask(refresh));
-     };
+   const groups={return:[],inspect:[],complete:[]};
+   for(const item of r.manifest)groups[item.inspectedAt?'complete':item.returnedAt?'inspect':'return'].push(item);
+   const titles={return:'Outstanding',inspect:'Awaiting inspection',complete:'Inspected'};
+   modal('Manage returns · '+r.reference,'<nav class="md-return-tabs" aria-label="Return stages">'+
+    Object.keys(groups).map(stage=>button(titles[stage]+' ('+groups[stage].length+')','stage-'+stage)).join('')+
+    '</nav><div class="md-return-list"></div><div class="md-return-controls"></div><p role="status"></p>',host=>{
+    const list=host.querySelector('.md-return-list'),controls=host.querySelector('.md-return-controls'),hint=host.querySelector('[role="status"]');
+    function stageView(stage,preselect=false){
+     const rows=groups[stage],selectable=stage!=='complete';
+     hint.textContent='';
+     for(const key of Object.keys(groups))host.querySelector('[data-md-action="stage-'+key+'"]').setAttribute('aria-pressed',String(key===stage));
+     list.innerHTML=rows.length?'<table><thead><tr>'+(selectable?'<th><input type="checkbox" aria-label="Select all devices"></th>':'')+
+      '<th>Asset ID</th><th>Model</th><th>Original pallet</th></tr></thead><tbody>'+
+      rows.map(item=>'<tr>'+(selectable?'<td><input type="checkbox" data-stage="'+stage+'" value="'+esc(item.assetId)+'" aria-label="Select asset '+esc(item.assetId)+'"'+(preselect?' checked':'')+'></td>':'')+
+       '<th scope="row">'+esc(item.assetId)+'</th><td>'+esc(item.model||'—')+'</td><td>'+esc(item.originalPallet||'Unassigned')+'</td></tr>').join('')+'</tbody></table>':
+      '<p class="md-reference-empty">No devices in this stage.</p>';
+     controls.innerHTML=selectable&&rows.length?(stage==='return'?
+      '<label>Return destination<select><option value="">Previous location</option>'+locations.map(l=>'<option>'+esc(l)+'</option>').join('')+'</select></label>':
+      '<label class="md-inspection-check"><input type="checkbox" id="mdInspectionConfirmed"> I inspected and accepted the selected respray work</label>')+
+      '<div class="md-return-footer"><span aria-live="polite"></span>'+button(stage==='return'?'Record returns':'Complete inspections',stage,'primary')+'</div>':'';
+     if(!selectable||!rows.length)return;
+     const all=list.querySelector('thead input'),checks=[...list.querySelectorAll('[data-stage]')];
+     const action=controls.querySelector('button'),confirmation=controls.querySelector('#mdInspectionConfirmed'),count=controls.querySelector('span');
+     function update(){
+      const selected=checks.filter(input=>input.checked).length;
+      all.checked=selected===checks.length;all.indeterminate=selected>0&&selected<checks.length;
+      count.textContent=selected+' selected';
+      action.disabled=!selected||(stage==='inspect'&&!confirmation.checked);
+     }
+     all.onchange=()=>{for(const input of checks)input.checked=all.checked;update();};
+     for(const input of checks)input.onchange=update;
+     if(confirmation)confirmation.onchange=update;
+     action.onclick=()=>change({type:stage==='return'?'returnMicrodreamAssets':'inspectMicrodreamAssets',
+      dispatchId:r.id,expectedUpdatedAt:r.updatedAt,assetIds:checks.filter(input=>input.checked).map(input=>input.value),
+      destination:stage==='return'?controls.querySelector('select').value:'',confirmChecked:Boolean(confirmation?.checked)},()=>queueMicrotask(refresh));
+     update();
     }
-   });
+    for(const stage of Object.keys(groups))host.querySelector('[data-md-action="stage-'+stage+'"]').onclick=()=>stageView(stage);
+    stageView(groups.return.length?'return':groups.inspect.length?'inspect':'complete',selectOutstanding);
+   },'md-returns-dialog');
   }
   function showReference(r,action){
    if(action==='Undo dispatch'){

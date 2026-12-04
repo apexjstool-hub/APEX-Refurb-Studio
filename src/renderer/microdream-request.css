@@ -126,8 +126,9 @@
 .md-reference-tabs{display:flex;gap:8px;margin:12px 0}
 .md-reference-tabs button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 .md-reference-list th[scope="row"]{text-align:left}
-.md-reference-list .md-reference-action-cell{text-align:right;width:1%;white-space:nowrap}
-.md-reference-list .md-reference-action-cell select{min-width:112px;max-width:176px;min-height:36px;padding:6px 10px;vertical-align:middle}
+#mdSimpleCentre .md-reference-list{table-layout:auto!important}
+#mdSimpleCentre .md-reference-list :is(th,td){padding:7px 12px;vertical-align:middle}
+#mdSimpleCentre .md-reference-list .md-reference-action-cell{text-align:right;width:1%;white-space:nowrap}
 .md-reference-status{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:6px;white-space:nowrap}
 .md-reference-empty{color:var(--muted);margin:12px 0}
 #mdDispatchDraft{margin-top:14px;padding:0 12px 12px;border:1px solid var(--line);border-radius:8px}
@@ -156,9 +157,33 @@
 #mdReferenceDetail .md-reference-actions{margin:0;align-items:center;gap:12px}
 #mdReferenceDetail .md-reference-actions summary{cursor:pointer}
 #mdReferenceDetail .md-reference-actions details button{margin-top:8px}
-.md-row-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-.md-print-preview{margin-top:10px;padding:10px;background:var(--panel-soft,#e9eef4);border:1px solid var(--line);border-radius:8px;overflow:auto;text-align:center}
-.md-print-preview iframe{background:white;border:0}
-.md-label-preview{display:block;margin:0 auto;max-width:100%}
-.md-label-preview-2x1{width:calc(2in + 2px);height:calc(1in + 2px)}
-.md-label-preview-a4{width:210mm;height:calc(297mm + 2px);zoom:.42}
+#mdSimpleCentre .md-row-actions{display:inline-flex;width:max-content;gap:6px;align-items:center;white-space:nowrap}
+#mdSimpleCentre .md-row-actions button{min-height:32px;padding:5px 10px;font-size:12px;white-space:nowrap}
+#modalLayer .modal-card:has(.md-print-dialog,.md-returns-dialog) .modal-header{padding:12px 18px}
+#modalLayer .modal-card:has(.md-print-dialog,.md-returns-dialog) .modal-header h2{font-size:21px;margin:4px 0 0}
+#modalLayer .modal-card .modal-body:is(.md-print-dialog,.md-returns-dialog){padding:14px 18px 16px}
+.md-print-dialog .field{margin:0}
+.md-print-dialog .field select{min-height:34px;margin-top:4px;padding:5px 10px}
+.md-print-preview{margin-top:8px;padding:8px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;overflow:auto;text-align:center}
+.md-print-preview .md-return-sheet{box-shadow:0 0 0 1px #0002}
+.md-print-preview .md-return-sheet-a4{zoom:.33}
+.md-print-preview iframe{display:block;width:100%;height:min(52vh,490px);border:0}
+.md-print-dialog .md-reference-actions{margin-top:8px;padding-top:8px;gap:6px}
+.md-print-dialog [hidden]{display:none!important}
+.md-print-dialog [role="status"],.md-returns-dialog [role="status"]{margin:6px 0 0}
+.md-print-dialog [role="status"]:empty,.md-returns-dialog [role="status"]:empty{display:none}
+.md-return-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.md-return-tabs button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.md-return-tabs button,.md-return-footer button{min-height:34px;padding:6px 10px}
+.md-return-list{max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.md-return-list table{width:100%;border-collapse:collapse;text-align:left}
+.md-return-list :is(th,td){padding:7px 9px;border-bottom:1px solid var(--line);font-size:13px}
+.md-return-list thead{position:sticky;top:0;background:var(--panel2)}
+.md-return-list tr:last-child>*{border-bottom:0}
+.md-return-list .md-reference-empty{padding:0 10px}
+.md-return-list input,.md-inspection-check input{margin:0;vertical-align:middle;accent-color:var(--accent)}
+.md-return-controls:not(:empty){display:grid;gap:8px;margin-top:8px}
+.md-return-controls label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.md-return-controls select{padding:4px 8px;max-width:100%}
+.md-return-footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.md-return-footer span{color:var(--muted)}

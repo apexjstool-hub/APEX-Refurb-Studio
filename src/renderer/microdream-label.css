@@ -1,0 +1,13 @@
+.md-return-sheet{box-sizing:border-box;display:flex;justify-content:center;align-items:center;color:#000;background:#fff;margin:0 auto}
+.md-return-sheet svg{display:block;flex:none}
+.md-return-sheet section{min-width:0}
+.md-return-sheet strong{display:block;overflow-wrap:anywhere}
+.md-return-sheet-2x1{width:50.8mm;height:25.4mm;padding:2mm;gap:2mm;font:6pt Arial,sans-serif}
+.md-return-sheet-2x1 svg{width:20mm;height:20mm}
+.md-return-sheet-2x1 strong{font-size:8pt;margin:1mm 0}
+.md-return-sheet-4x2{width:101.6mm;height:50.8mm;padding:4mm;gap:4mm;font:10pt Arial,sans-serif}
+.md-return-sheet-4x2 svg{width:36mm;height:36mm}
+.md-return-sheet-4x2 strong{font-size:15pt;margin:2mm 0}
+.md-return-sheet-a4{width:210mm;height:297mm;padding:22mm;gap:10mm;flex-direction:column;text-align:center;font:19pt Arial,sans-serif}
+.md-return-sheet-a4 svg{width:110mm;height:110mm}
+.md-return-sheet-a4 strong{font-size:36pt;margin:2mm 0}

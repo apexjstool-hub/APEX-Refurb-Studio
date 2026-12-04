@@ -1,6 +1,10 @@
 'use strict';
-let currentDocument=null,editable=false;
-function fit(){document.body.style.zoom=Math.min(1,Math.max(.3,(innerWidth-4)/(271.6*96/25.4)));}
+let currentDocument=null,editable=false,sheetPreview=false;
+function fit(){
+ const width=(sheetPreview?297:271.6)*96/25.4;
+ const limit=sheetPreview?(innerHeight-4)/(210*96/25.4):1;
+ document.body.style.zoom=Math.min(1,Math.max(sheetPreview ? .15 : .3,Math.min((innerWidth-4)/width,limit)));
+}
 window.addEventListener('resize',fit);
 window.getMicrodreamEdits=()=>{
  if(!currentDocument)return null;
@@ -29,6 +33,8 @@ document.addEventListener('input',event=>{
  window.onMicrodreamEdit?.(window.getMicrodreamEdits());
 });
 window.renderMicrodreamDocument=async (input,options={})=>{
+ sheetPreview=Boolean(options.sheetPreview);
+ document.body.classList.toggle('md-paper-preview',sheetPreview);
  currentDocument=structuredClone(input);window.microdreamReady=false;
  document.getElementById('microdreamDocument').innerHTML=options.manifest?window.ApexMicrodreamDocuments.manifestMarkup(options.manifest):window.ApexMicrodreamDocuments.markup(currentDocument,options);
  window.setMicrodreamEditing(!!options.editable);
