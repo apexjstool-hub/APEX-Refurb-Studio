@@ -205,7 +205,10 @@
   async function printToSavedPrinter(r){
    if(automaticPrinting)return;
    const deviceName=savedPrinter();
-   if(!deviceName){printReference(r);return;}
+   if(!deviceName){
+    status('Dispatch is saved. Set your Zebra in Settings → Microdream Printing, then use Actions → Retry Zebra print.');
+    return;
+   }
    automaticPrinting=true;
    try{
     const result=await api.printAssignment({kind:'microdream',name:r.id,document:'barcode',mode:'silent',size:'2x1',deviceName});
@@ -265,10 +268,10 @@
    if(!r?.assetIds.length)return;
    modal('Mark '+r.reference+' as dispatched','<div class="md-reference-form"><p>'+r.assetIds.length+' assets from '+r.sourcePallets.length+' pallets will be marked as dispatched.</p>'+
     '<ul>'+r.sourcePallets.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul><p role="status"></p>'+
-    '<div class="md-reference-actions">'+button('Confirm &amp; print return label','confirm-print','primary')+' '+button('Confirm dispatch','confirm')+'</div></div>',host=>{
-    for(const action of ['confirm','confirm-print'])host.querySelector('[data-md-action="'+action+'"]').onclick=()=>change({
+    '<div class="md-reference-actions">'+button('Confirm dispatch','confirm','primary')+'</div></div>',host=>{
+    host.querySelector('[data-md-action="confirm"]').onclick=()=>change({
      type:'confirmMicrodreamDispatch',reference:r.reference,assetIds:r.assetIds,expectedAssignmentId:r.id,expectedUpdatedAt:r.updatedAt
-    },record=>{reference='';draw();queueMicrotask(async()=>{await refresh();if(action==='confirm-print')printToSavedPrinter(record);});});
+    },record=>{reference='';draw();queueMicrotask(async()=>{await refresh();await printToSavedPrinter(record);});});
    });
   }
   function scanReturn(){
@@ -364,7 +367,7 @@
    const dispatchedMarkup=visible.map(({record:r,remaining,history})=>{
     const pallets=new Set(r.manifest.map(m=>m.originalPallet).filter(Boolean)).size;
     const actions=r.dispatchVersion===2?'<select aria-label="Actions for '+esc(r.reference)+'" data-record="'+esc(r.id)+'"><option value="">Actions</option>'+
-     ['View Assets','View Paperwork','Reprint Paperwork','Reprint Return Label',...(savedPrinter()?['Retry Zebra print']:[]),'Dispatch Manifest','Manage Returns','View History','Record Cost','Rename Reference',...(canUndo(r)?['Undo dispatch']:[]),...(r.referenceAliases?.length?['Previous Paperwork']:[])].map(a=>'<option>'+a+'</option>').join('')+'</select>':
+     ['View Assets','View Paperwork','Reprint Paperwork','Reprint Return Label','Retry Zebra print','Dispatch Manifest','Manage Returns','View History','Record Cost','Rename Reference',...(canUndo(r)?['Undo dispatch']:[]),...(r.referenceAliases?.length?['Previous Paperwork']:[])].map(a=>'<option>'+a+'</option>').join('')+'</select>':
      '<button type="button" class="secondary" data-legacy="'+esc(r.id)+'">View dispatch</button>';
     return row(r.reference||r.palletName.slice(4),r.status,history?r.manifest.length:remaining,pallets,actions);
    }).join('');
