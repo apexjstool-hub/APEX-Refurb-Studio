@@ -38,7 +38,7 @@ begin
  end if;
  actor := coalesce(auth.jwt()->>'email',auth.uid()::text);
  if kind is null or kind not in ('confirmMicrodreamDispatch','returnMicrodreamAssets',
- 'inspectMicrodreamAssets','recordMicrodreamCost','renameMicrodreamReference') then raise exception 'Invalid Microdream action'; end if;
+ 'inspectMicrodreamAssets','recordMicrodreamCost','renameMicrodreamReference','undoMicrodreamDispatch') then raise exception 'Invalid Microdream action'; end if;
  select document into strict w from public.apex_refurb_workflow where singleton_id=1 for update;
  shipments := coalesce(w->'resprayPallets','[]'::jsonb);
  drafts := coalesce(w->'resprayAssignments','[]'::jsonb);
@@ -89,7 +89,8 @@ begin
    or draft->'assetIds' is distinct from ids
   ) then raise exception 'Reference changed. Refresh before dispatching'; end if;
   shipment := jsonb_build_object('id',gen_random_uuid(),'dispatchVersion',2,'palletName','REF:'||ref,
-   'reference',ref,'referenceAliases',coalesce(draft->'referenceAliases','[]'::jsonb),'status','Dispatched','dispatchedAt',at,'dispatchedBy',actor,'events','[]'::jsonb);
+   'reference',ref,'referenceAliases',coalesce(draft->'referenceAliases','[]'::jsonb),'status','Dispatched','dispatchedAt',at,'dispatchedBy',actor,'events',coalesce(draft->'dispatchEvents','[]'::jsonb));
+  if draft->>'costPence' is not null then shipment:=shipment||jsonb_build_object('costPence',draft->'costPence');end if;
   manifest := '[]'::jsonb;
  else
   select x,n-1 into shipment,shipment_pos from jsonb_array_elements(shipments) with ordinality t(x,n)
@@ -99,6 +100,13 @@ begin
   end if;
   ref := shipment->>'reference';
   manifest := shipment->'manifest';
+ end if;
+ if kind='undoMicrodreamDispatch' then
+  if shipment->>'status' is distinct from 'Dispatched' or exists(select 1 from jsonb_array_elements(manifest) t(x) where x ? 'returnedAt' or x ? 'inspectedAt')
+   then raise exception 'Undo is only available before any devices are returned'; end if;
+  if exists(select 1 from jsonb_array_elements(drafts) t(x) where lower(x->>'palletName')=lower(shipment->>'palletName'))
+   then raise exception 'An existing preparing reference conflicts with this dispatch'; end if;
+  select jsonb_agg(x->>'assetId') into ids from jsonb_array_elements(manifest) t(x);
  end if;
  if kind='recordMicrodreamCost' then
   if coalesce(p_command->>'cost','') !~ '^[0-9]{1,7}(\.[0-9]{1,2})?$' then raise exception 'Enter a valid GBP amount'; end if;
@@ -159,7 +167,11 @@ begin
    else
     select x,n-1 into row_data,row_pos from jsonb_array_elements(manifest) with ordinality t(x,n) where x->>'assetId'=asset.id;
     if row_data is null then raise exception 'Asset % is outside this dispatch',asset.id; end if;
-    if kind='returnMicrodreamAssets' then
+    if kind='undoMicrodreamDispatch' then
+     if lower(coalesce(asset.payload->>'location',''))<>'microdream' or lower(coalesce(asset.payload->>'pallet',''))<>lower(coalesce(row_data->>'originalPallet',''))
+      then raise exception '% moved or changed pallet after dispatch. Refresh and review its inventory record',asset.id; end if;
+     location := coalesce(nullif(row_data->>'previousLocation',''),'Unassigned');
+    elsif kind='returnMicrodreamAssets' then
      if row_data ? 'returnedAt' then raise exception 'Asset % is already returned',asset.id; end if;
      location := coalesce(nullif(destination,''),nullif(row_data->>'previousLocation',''),'Unassigned');
      row_data := row_data||jsonb_build_object('returnedAt',at,'destination',location);
@@ -212,7 +224,7 @@ begin
    select coalesce(jsonb_agg(x),'[]'::jsonb) into drafts from jsonb_array_elements(drafts) t(x) where x->>'id'<>draft->>'id';
    if jsonb_array_length(draft->'assetIds')>0 then drafts := jsonb_build_array(draft)||drafts; end if;
   end if;
-  if kind<>'confirmMicrodreamDispatch' then
+  if kind not in ('confirmMicrodreamDispatch','undoMicrodreamDispatch') then
    shipment := shipment||jsonb_build_object('status',case
     when not exists(select 1 from jsonb_array_elements(manifest) t(x) where not x ? 'inspectedAt') then 'Completed'
     when not exists(select 1 from jsonb_array_elements(manifest) t(x) where not x ? 'returnedAt') then 'Returned'
@@ -221,13 +233,22 @@ begin
  end if;
  shipment := shipment||jsonb_build_object('manifest',manifest,'updatedAt',at,'events',shipment->'events'||jsonb_build_array(
   jsonb_build_object('type',kind,'at',at,'by',actor,'assetIds',ids,'destination',destination,'costPence',cost)));
- if shipment_pos is null then shipments := jsonb_build_array(shipment)||shipments;
+ if kind='undoMicrodreamDispatch' then
+  draft := jsonb_build_object('id',shipment->>'id','palletName',shipment->>'palletName','reference',ref,
+   'referenceAliases',coalesce(shipment->'referenceAliases','[]'::jsonb),'assetIds',ids,
+   'sourcePallets',(select coalesce(jsonb_agg(distinct x->>'originalPallet') filter(where coalesce(x->>'originalPallet','')<>''),'[]'::jsonb) from jsonb_array_elements(manifest) t(x)),
+   'updatedAt',at,'updatedBy',actor,'dispatchEvents',shipment->'events');
+  if shipment->>'costPence' is not null then draft:=draft||jsonb_build_object('costPence',shipment->'costPence');end if;
+  drafts := jsonb_build_array(draft)||drafts;
+  shipments := shipments-shipment_pos;
+  shipment := null;
+ elsif shipment_pos is null then shipments := jsonb_build_array(shipment)||shipments;
  else shipments := jsonb_set(shipments,array[shipment_pos::text],shipment); end if;
  w := w||jsonb_build_object('resprayPallets',shipments,'resprayAssignments',drafts);
  perform set_config('apex.microdream_dispatch_write','on',true);
  update public.apex_refurb_workflow set document=w,revision=revision+1,updated_at=now(),updated_by=auth.uid() where singleton_id=1;
  perform set_config('apex.microdream_dispatch_write','off',true);
- return jsonb_build_object('ok',true,'dispatch',shipment,'workflow',w);
+ return jsonb_build_object('ok',true,'dispatch',shipment,'assignment',case when kind='undoMicrodreamDispatch' then draft else null end,'workflow',w);
 end $$;
 revoke all on function public.apex_microdream_dispatch(jsonb) from public,anon;
 grant execute on function public.apex_microdream_dispatch(jsonb) to authenticated;

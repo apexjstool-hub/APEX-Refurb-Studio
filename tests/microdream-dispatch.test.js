@@ -131,3 +131,29 @@ test('Renaming a draft and a dispatched reference preserves membership and old r
  assert.equal(require('../src/dispatch-status-v4116').palletReference(db.items[0],db.operations),'Third');
  assert.equal(confirm(db,['B'],'First').ok,false);
 });
+
+test('Undo restores the preparing batch, prior locations and paperwork and is blocked after a return',()=>{
+ const db=fixture(),reports=require('../src/microdream-reports');
+ const sent=confirm(db,['A','B']);
+ assert.equal(sent.ok,true,sent.error);
+ const request={action:'create',referenceName:sent.dispatch.reference};
+ const originalReport=reports.apply(db,request).reports[0];
+ const undo={type:'undoMicrodreamDispatch',dispatchId:sent.dispatch.id,expectedUpdatedAt:sent.dispatch.updatedAt};
+ assert.equal(md.apply(db,{...undo,expectedUpdatedAt:'stale'}).ok,false);
+ db.items[1].location='Receiving';
+ assert.equal(md.apply(db,undo).ok,false);
+ assert.equal(db.items[0].location,'Microdream');
+ db.items[1].location='Microdream';
+ const result=md.apply(db,undo);
+ assert.equal(result.ok,true,result.error);
+ assert.deepEqual(result.assignment.assetIds,['A','B']);
+ assert.deepEqual(db.items.slice(0,2).map(a=>[a.location,a.pallet]),[['Workshop','IR-551'],['Workshop','IR-552']]);
+ assert.equal(db.operations.resprayPallets.length,0);
+ assert.equal(reports.apply(db,request).reports[0].id,originalReport.id);
+ const again=confirm(db,['A','B']);
+ assert.equal(again.ok,true,again.error);
+ assert(again.dispatch.events.some(e=>e.type==='undoMicrodreamDispatch'));
+ const returned=md.apply(db,{type:'returnMicrodreamAssets',dispatchId:again.dispatch.id,expectedUpdatedAt:again.dispatch.updatedAt,assetIds:['A']});
+ assert.equal(returned.ok,true,returned.error);
+ assert.equal(md.apply(db,{type:'undoMicrodreamDispatch',dispatchId:again.dispatch.id,expectedUpdatedAt:returned.dispatch.updatedAt}).ok,false);
+});

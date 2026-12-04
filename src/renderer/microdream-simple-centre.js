@@ -4,6 +4,7 @@
  const {same,excluded,matchesReference}=window.ApexMicrodreamDispatch;
  const docs=window.ApexMicrodreamDocuments;
  const button=(label,action,style='secondary')=>'<button class="'+style+'" type="button" data-md-action="'+action+'">'+label+'</button>';
+ const canUndo=r=>r.dispatchVersion===2&&r.status==='Dispatched'&&r.manifest.every(m=>!m.returnedAt&&!m.inspectedAt);
  const work=m=>m.parts.map(p=>p.name).join(', ');
  function referenceRows(workflow){
   const records=(workflow.resprayPallets||[]).filter(r=>r.dispatchVersion===2||r.palletName.startsWith('REF:'));
@@ -254,6 +255,15 @@
    });
   }
   function showReference(r,action){
+   if(action==='Undo dispatch'){
+    if(!canUndo(r))return;
+    modal('Undo dispatch · '+r.reference,'<p>Move '+r.manifest.length+' devices back to their previous locations and reopen this reference for preparation?</p><p role="status"></p>'+button('Undo dispatch','undo','primary'),host=>{
+     host.querySelector('[data-md-action="undo"]').onclick=()=>change({
+      type:'undoMicrodreamDispatch',dispatchId:r.id,expectedUpdatedAt:r.updatedAt
+     },()=>{reference=r.reference;tab='active';queueMicrotask(refresh);});
+    });
+    return;
+   }
    if(action==='Rename Reference'){renameReference(r,true);return;}
    if(action==='Previous Paperwork'){previousPaperwork(r);return;}
    if(action==='View Paperwork'||action==='Reprint Paperwork'){editablePaperwork(r.reference);return;}
@@ -301,7 +311,7 @@
    const dispatchedMarkup=visible.map(({record:r,remaining,history})=>{
     const pallets=new Set(r.manifest.map(m=>m.originalPallet).filter(Boolean)).size;
     const actions=r.dispatchVersion===2?'<label class="sr-only" for="md-actions-'+esc(r.id)+'">Actions for '+esc(r.reference)+'</label><select id="md-actions-'+esc(r.id)+'" data-record="'+esc(r.id)+'"><option value="">Actions</option>'+
-     ['View Assets','View Paperwork','Reprint Paperwork','Reprint Return Label','Dispatch Manifest','Manage Returns','View History','Record Cost','Rename Reference',...(r.referenceAliases?.length?['Previous Paperwork']:[])].map(a=>'<option>'+a+'</option>').join('')+'</select>':
+     ['View Assets','View Paperwork','Reprint Paperwork','Reprint Return Label','Dispatch Manifest','Manage Returns','View History','Record Cost','Rename Reference',...(canUndo(r)?['Undo dispatch']:[]),...(r.referenceAliases?.length?['Previous Paperwork']:[])].map(a=>'<option>'+a+'</option>').join('')+'</select>':
      '<button type="button" class="secondary" data-legacy="'+esc(r.id)+'">View dispatch</button>';
     return row(r.reference||r.palletName.slice(4),r.status,history?r.manifest.length:remaining,pallets,actions);
    }).join('');
