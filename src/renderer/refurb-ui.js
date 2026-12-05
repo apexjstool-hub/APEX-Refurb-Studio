@@ -270,27 +270,63 @@ function installCatalogueStyles(){
  if(catalogueStyles)return;
  catalogueStyles=new CSSStyleSheet();
  catalogueStyles.replaceSync(`
- #modalLayer:has(#opsCatalogueForm) .modal-card{width:min(900px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);background:var(--ev-paper,var(--panel))!important;color:var(--ev-ink,var(--text))!important;border-color:var(--ev-line,var(--line))!important}
- #opsCatalogueForm{display:grid;gap:12px}
+ #modalLayer:has(#opsCatalogueForm) .modal-card{
+  width:min(920px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 24px);
+  --parts-paper:var(--ev-paper,var(--panel));--parts-ink:var(--ev-ink,var(--text));
+  --parts-line:var(--ev-line,var(--line));--parts-soft:var(--ev-soft,var(--panel2));
+  --parts-accent:var(--ev-accent,var(--violet));background:var(--parts-paper)!important;
+  color:var(--parts-ink)!important;border-color:var(--parts-line)!important
+ }
+ #modalLayer:has(#opsCatalogueForm) .modal-header{padding:12px 20px;min-height:0}
+ #modalLayer:has(#opsCatalogueForm) .modal-header :is(h2,.eyebrow){margin:0}
+ #modalLayer:has(#opsCatalogueForm) #modalClose{background:var(--parts-soft)!important;color:var(--parts-ink)!important;border-radius:8px}
+ #opsCatalogueForm{display:grid;gap:10px;padding:14px 20px 16px}
+ #opsCatalogueForm :is(h3,h4,p){margin:0;overflow-wrap:anywhere}
+ #opsCatalogueForm .catalogue-asset{display:flex;align-items:center;gap:9px;font-size:13px;min-width:0}
+ #opsCatalogueForm .catalogue-asset strong,#opsCatalogueForm .catalogue-count{background:var(--parts-soft);padding:3px 8px;border-radius:6px}
  #opsCatalogueFields{border:0;padding:0;margin:0;min-width:0}
- #opsCatalogueForm .catalogue-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
- #opsCatalogueForm .catalogue-column{display:grid;gap:8px;align-content:start;min-width:0}
+ #opsCatalogueForm .catalogue-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px}
+ #opsCatalogueForm .catalogue-column{display:flex;flex-direction:column;gap:8px;min-width:0}
  #opsCatalogueForm .catalogue-tools{display:flex;gap:8px;align-items:center}
- #opsCatalogueForm input,#opsCatalogueForm select{min-width:0;width:100%}
- #opsCatalogueForm input[type=checkbox]{width:auto}
- #opsCatalogueForm :is(input:not([type=checkbox]),select){background:var(--ev-paper,var(--panel))!important;color:var(--ev-ink,var(--text))!important;border-color:var(--ev-line,var(--line))!important}
- #opsCatalogueForm .catalogue-list{overflow:auto;max-height:clamp(115px,32vh,300px);min-height:100px;border:1px solid var(--line);border-radius:8px}
- #opsCatalogueForm .catalogue-result,#opsCatalogueForm .catalogue-selection{padding:8px 10px;border-bottom:1px solid var(--line)}
- #opsCatalogueForm .catalogue-result{display:flex;gap:8px;align-items:flex-start}
- #opsCatalogueForm .catalogue-result:last-child,#opsCatalogueForm .catalogue-selection:last-child{border:0}
- #opsCatalogueForm .catalogue-result small{display:block;color:inherit;opacity:.8;overflow-wrap:anywhere}
- #opsCatalogueForm .catalogue-selection{display:grid;gap:6px}
- #opsCatalogueForm .catalogue-selection h4,#opsCatalogueForm h3,#opsCatalogueForm p{margin:0;overflow-wrap:anywhere}
- #opsCatalogueForm .catalogue-details{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:8px;align-items:end}
+ #opsCatalogueForm .catalogue-tabs{display:flex;gap:4px;padding:3px;background:var(--parts-soft);border-radius:9px;align-self:flex-start}
+ #opsCatalogueForm .catalogue-tabs button,#opsCatalogueForm .catalogue-categories button{font:inherit;font-weight:650;font-size:12px;color:var(--parts-ink);background:transparent;border:1px solid transparent;border-radius:6px;padding:5px 9px;cursor:pointer}
+ #opsCatalogueForm .catalogue-tabs button[aria-pressed=true]{background:var(--parts-paper);border-color:var(--parts-line)}
+ #opsCatalogueForm .catalogue-categories{display:flex;flex-wrap:wrap;gap:4px}
+ #opsCatalogueForm .catalogue-categories[hidden]{display:none}
+ #opsCatalogueForm .catalogue-categories button{border-color:var(--parts-line)}
+ #opsCatalogueForm .catalogue-categories button[aria-pressed=true]{border-color:var(--parts-accent);background:color-mix(in srgb,var(--parts-accent) 13%,var(--parts-paper))}
+ #opsCatalogueForm input{min-width:0;width:100%}
+ #opsCatalogueForm input[type=checkbox]{width:auto;margin:0;accent-color:var(--parts-accent)}
+ #opsCatalogueForm input:not([type=checkbox]){
+  min-height:32px;padding:4px 8px;border:1px solid var(--parts-line);border-radius:7px;
+  background:var(--parts-paper)!important;color:var(--parts-ink)!important
+ }
+ #opsCatalogueForm #opsCatalogueResults{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:5px;height:clamp(118px,30vh,248px);overflow:auto;scrollbar-width:thin;padding:1px 4px 1px 1px}
+ #opsCatalogueForm .catalogue-result{display:flex;align-items:center;gap:8px;padding:6px 8px;min-height:39px;border:1px solid var(--parts-line);border-radius:7px;font-size:12px;cursor:pointer;overflow-wrap:anywhere}
+ #opsCatalogueForm .catalogue-result:has(:checked){border-color:var(--parts-accent);background:color-mix(in srgb,var(--parts-accent) 10%,var(--parts-paper))}
+ #opsCatalogueForm .catalogue-result:has(:disabled){opacity:.65;cursor:default}
+ #opsCatalogueForm .catalogue-result small{display:block;font-size:11px}
+ #opsCatalogueForm #opsCatalogueResults[data-suggestions=true]{grid-template-columns:minmax(0,1fr)}
+ #opsCatalogueForm .catalogue-review{border:1px solid var(--parts-line);border-radius:10px;background:var(--parts-soft);padding:10px}
+ #opsCatalogueForm .catalogue-review-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+ #opsCatalogueForm #opsPartSelection{display:grid;flex:1;align-content:start;gap:6px;max-height:clamp(185px,45vh,365px);overflow:auto;scrollbar-width:thin}
+ #opsCatalogueForm #opsPartSelection:has(.catalogue-empty){align-content:center}
+ #opsCatalogueForm .catalogue-selection{display:grid;gap:5px;background:var(--parts-paper);border:1px solid var(--parts-line);border-radius:8px;padding:8px}
+ #opsCatalogueForm .catalogue-selection header{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+ #opsCatalogueForm .catalogue-selection header button{border:0;background:transparent;color:inherit;cursor:pointer;font-size:18px;padding:0 5px}
+ #opsCatalogueForm .catalogue-details{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:end;font-size:11px}
  #opsCatalogueForm .catalogue-details label{display:grid;gap:2px}
- #opsCatalogueForm .catalogue-empty{padding:10px}
- #opsCatalogueForm .modal-actions{margin:0}
- @media(max-width:650px){#opsCatalogueForm .catalogue-grid{grid-template-columns:1fr}#opsCatalogueForm .catalogue-list{max-height:21vh}}
+ #opsCatalogueForm .catalogue-empty{grid-column:1/-1;text-align:center;padding:14px 8px;font-size:13px}
+ #opsCatalogueForm .catalogue-custom button{white-space:nowrap}
+ #opsCatalogueForm .modal-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;padding-top:8px;border-top:1px solid var(--parts-line)}
+ #opsCatalogueForm .modal-actions .catalogue-tools{margin-left:auto}
+ #opsCatalogueForm #opsPartMessage{font-size:12px}
+ @media(max-width:640px){
+  #opsCatalogueForm{padding-inline:12px}
+  #opsCatalogueForm .catalogue-grid{grid-template-columns:1fr;gap:8px}
+  #opsCatalogueForm #opsCatalogueResults{height:clamp(80px,18vh,145px)}
+  #opsCatalogueForm #opsPartSelection{max-height:22vh}
+ }
 `);
  document.adoptedStyleSheets=[...document.adoptedStyleSheets,catalogueStyles];
 }
@@ -317,44 +353,47 @@ function partsCatalogueModal(id){
  showModal('Add Parts','REFURB / PARTS',`
 
  <form class="modal-body" id="opsCatalogueForm">
-  <p class="section-note">${esc(asset.id)} · ${esc(deviceName(asset))}</p>
+  <p class="catalogue-asset"><strong>Asset ${esc(asset.id)}</strong><span>${esc(deviceName(asset))}</span></p>
   <fieldset id="opsCatalogueFields">
    <div class="catalogue-grid">
     <section class="catalogue-column" aria-label="Parts catalogue">
-     <div class="catalogue-tools">
-      <button type="button" id="opsCatalogueTab" class="primary" aria-pressed="true">Catalogue</button>
-      <button type="button" id="opsSuggestionsTab" class="secondary" aria-pressed="false">Smart Suggestions (${suggestions.length})</button>
+     <div class="catalogue-tabs">
+      <button type="button" id="opsCatalogueTab" aria-pressed="true">Catalogue</button>
+      <button type="button" id="opsSuggestionsTab" aria-pressed="false">Smart Suggestions (${suggestions.length})</button>
      </div>
-     <div class="catalogue-tools">
-      <input id="opsPartSearch" type="search" aria-label="Search parts" placeholder="Search parts">
-      <select id="opsPartCategory" aria-label="Part category"><option value="">All categories</option>${Object.keys(partsCatalogue).map(category=>`<option>${esc(category)}</option>`).join('')}</select>
+     <input id="opsPartSearch" type="search" aria-label="Search parts" placeholder="Search by part name">
+     <div class="catalogue-categories" id="opsPartCategory" role="group" aria-label="Filter by category">
+      ${['',...Object.keys(partsCatalogue)].map(category=>`<button type="button" data-category="${esc(category)}" aria-pressed="${!category}">${esc(category||'All parts')}</button>`).join('')}
      </div>
-     <div class="catalogue-list" id="opsCatalogueResults" aria-label="Available parts"></div>
-     <div class="catalogue-tools">
+     <div id="opsCatalogueResults" aria-label="Available parts"></div>
+     <div class="catalogue-tools catalogue-custom">
       <input id="opsCustomPart" maxlength="160" aria-label="Custom part name" placeholder="Custom part name">
       <button class="secondary" type="button" id="opsQueueCustom">Add custom</button>
      </div>
     </section>
-    <section class="catalogue-column" aria-labelledby="opsSelectedHeading">
-     <h3 id="opsSelectedHeading">Selected parts</h3>
-     <div class="catalogue-list" id="opsPartSelection"></div>
+    <section class="catalogue-column catalogue-review" aria-labelledby="opsSelectedHeading">
+     <div class="catalogue-review-heading"><h3 id="opsSelectedHeading">Selected parts</h3><strong class="catalogue-count" id="opsSelectedCount" aria-label="Parts selected">0</strong></div>
+     <div id="opsPartSelection"></div>
     </section>
    </div>
   </fieldset>
-  <p id="opsPartMessage" role="status" aria-live="polite"></p>
-  <div class="modal-actions"><button type="button" class="secondary" id="opsCancel">Cancel</button><button type="submit" class="primary" id="opsSaveParts">Add parts</button></div>
+  <div class="modal-actions">
+   <p id="opsPartMessage" role="status" aria-live="polite"></p>
+   <div class="catalogue-tools"><button type="button" class="secondary" id="opsCancel">Cancel</button><button type="submit" class="primary" id="opsSaveParts">Add parts</button></div>
+  </div>
  </form>`);
  const form=$('opsCatalogueForm'),fields=$('opsCatalogueFields'),search=$('opsPartSearch'),category=$('opsPartCategory');
  const results=$('opsCatalogueResults'),selection=$('opsPartSelection'),message=$('opsPartMessage');
  const custom=$('opsCustomPart'),cancel=$('opsCancel'),save=$('opsSaveParts'),close=$('modalClose');
- const catalogueTab=$('opsCatalogueTab'),suggestionsTab=$('opsSuggestionsTab');
- let showingSuggestions=false,saving=false;
+ const catalogueTab=$('opsCatalogueTab'),suggestionsTab=$('opsSuggestionsTab'),count=$('opsSelectedCount');
+ let activeCategory='',showingSuggestions=false,saving=false;
 
  function renderResults(){
   const terms=nameKey(search.value).split(' ');
   const matches=(showingSuggestions?suggestions:catalogue).filter(part=>
-   (showingSuggestions||!category.value||part.category===category.value)&&
+   (showingSuggestions||!activeCategory||part.category===activeCategory)&&
    terms.every(term=>nameKey(part.name+' '+part.category+' '+part.aliases).includes(term)));
+  results.dataset.suggestions=String(showingSuggestions);
   results.innerHTML=matches.map(part=>{
    const key=nameKey(part.name),recorded=existing(key);
    const detail=recorded?'Already on this asset':showingSuggestions?part.source+' · '+part.line.slice(0,180):part.category;
@@ -363,13 +402,13 @@ function partsCatalogueModal(id){
  }
  function renderSelection(){
   selection.innerHTML=[...selected].map(([key,part])=>`<article class="catalogue-selection" data-key="${esc(key)}">
-   <h4>${esc(part.name)}</h4>
+   <header><h4>${esc(part.name)}</h4><button type="button" aria-label="Remove ${esc(part.name)}" title="Remove part">×</button></header>
    <div class="catalogue-details">
     <label>Qty<input type="number" data-field="qty" aria-label="Quantity for ${esc(part.name)}" min="1" max="999" required value="${esc(part.qty)}"></label>
     <label>Notes<input data-field="notes" aria-label="Notes for ${esc(part.name)}" maxlength="200" value="${esc(part.notes)}"></label>
-    <button type="button" class="secondary" aria-label="Remove ${esc(part.name)}">Remove</button>
    </div>
   </article>`).join('')||'<p class="catalogue-empty">Select parts or add a custom part.</p>';
+  count.textContent=String(selected.size);
   save.textContent=selected.size?'Add '+selected.size+(selected.size===1?' part':' parts'):'Add parts';
   save.disabled=saving||!selected.size;
  }
@@ -384,8 +423,6 @@ function partsCatalogueModal(id){
  }
  function showSuggestions(value){
   showingSuggestions=value;
-  catalogueTab.className=value?'secondary':'primary';
-  suggestionsTab.className=value?'primary':'secondary';
   catalogueTab.setAttribute('aria-pressed',String(!value));
   suggestionsTab.setAttribute('aria-pressed',String(value));
   category.hidden=value;
@@ -394,7 +431,14 @@ function partsCatalogueModal(id){
  }
  catalogueTab.onclick=()=>showSuggestions(false);
  suggestionsTab.onclick=()=>showSuggestions(true);
- search.oninput=category.onchange=renderResults;
+ search.oninput=renderResults;
+ category.onclick=e=>{
+  const button=e.target.closest('[data-category]');
+  if(!button)return;
+  activeCategory=button.dataset.category;
+  for(const filter of category.children)filter.setAttribute('aria-pressed',String(filter===button));
+  renderResults();
+ };
  search.onkeydown=e=>{if(e.key==='Enter')e.preventDefault();};
  results.onchange=e=>{
   const checkbox=e.target;

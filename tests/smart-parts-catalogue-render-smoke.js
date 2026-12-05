@@ -64,14 +64,14 @@ function runCatalogue(){
    palette.push(getComputedStyle(card).backgroundColor);
    geometry.push([card.getBoundingClientRect().width,getComputedStyle($('opsCatalogueForm').querySelector('.catalogue-grid')).display]);
   }
-  set($('opsPartCategory'),'Input','change');
+  $('opsPartCategory').querySelector('[data-category=Input]').click();
   const categoryWorks=!!option('Touchpad')&&!option('LCD panel');
   const existingBlocked=option('Keyboard').disabled;
   $('opsSuggestionsTab').click();
   const suggestionsWork=!!option('LCD panel')&&!!option('Touchpad')&&!option('Battery');
   option('LCD panel').click();
   $('opsCatalogueTab').click();
-  set($('opsPartCategory'),'','change');
+  $('opsPartCategory').firstElementChild.click();
   set($('opsPartSearch'),'trackpad');
   const aliasSearchWorks=!!option('Touchpad')&&!option('LCD panel');
   option('Touchpad').click();
@@ -79,6 +79,7 @@ function runCatalogue(){
   const removeWorks=!option('Touchpad').checked;
   set($('opsCustomPart'),'lcd  PANEL');
   $('opsQueueCustom').click();
+  const selectedCountWorks=$('opsSelectedCount').textContent==='1';
   const selectedDuplicateBlocked=/already/.test($('opsPartMessage').textContent)&&$('opsPartSelection').children.length===1;
   set($('opsCustomPart'),'Adapter <test>');
   $('opsQueueCustom').click();
@@ -92,7 +93,7 @@ function runCatalogue(){
   open();
   set($('opsPartSearch'),'lcd panel');
   const savedDuplicateBlocked=option('LCD panel').disabled;
-  return {palette,geometry,categoryWorks,existingBlocked,suggestionsWork,aliasSearchWorks,removeWorks,selectedDuplicateBlocked,customEscaped,partialSave,closed,savedDuplicateBlocked,saved};
+  return {palette,geometry,categoryWorks,existingBlocked,suggestionsWork,aliasSearchWorks,removeWorks,selectedCountWorks,selectedDuplicateBlocked,customEscaped,partialSave,closed,savedDuplicateBlocked,saved};
  })();
 }
 
