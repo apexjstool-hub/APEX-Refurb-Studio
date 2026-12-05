@@ -61,7 +61,11 @@ function runCatalogue(){
    root.dataset.theme=theme;
    root.dataset.apexDesign=theme==='dark'?'classic':'minimal';
    await new Promise(resolve=>setTimeout(resolve,300));
-   palette.push(getComputedStyle(card).backgroundColor);
+   palette.push({
+    background:getComputedStyle(card).backgroundColor,
+    paper:getComputedStyle(root).getPropertyValue('--ev-paper').trim(),
+    panel:getComputedStyle(card).getPropertyValue('--parts-paper').trim()
+   });
    geometry.push([card.getBoundingClientRect().width,getComputedStyle($('opsCatalogueForm').querySelector('.catalogue-grid')).display]);
   }
   $('opsPartCategory').querySelector('[data-category=Input]').click();
@@ -108,7 +112,7 @@ app.whenReady().then(async()=>{
   const run=runCatalogue.toString().replace('/* RENDERER_SCRIPTS */',()=>scripts);
   const {palette,geometry,saved,...checks}=await win.webContents.executeJavaScript('('+run+')()');
   for(const [check,passed] of Object.entries(checks))assert.equal(passed,true,check);
-  assert.notEqual(palette[0],palette[1],'Modal supports both themes');
+  assert.notEqual(palette[0].background,palette[1].background,JSON.stringify(palette));
   for(const [width,display] of geometry){assert.ok(width>=800,'Catalogue fits both columns');assert.equal(display,'grid');}
   assert.deepEqual(saved,[
    {type:'addPart',assetId:'DEMO-1',name:'LCD panel',qty:'2',notes:'Match connector'},

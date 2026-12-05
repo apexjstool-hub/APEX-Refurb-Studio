@@ -274,8 +274,11 @@ function installCatalogueStyles(){
   width:min(920px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 24px);
   --parts-paper:var(--ev-paper,var(--panel));--parts-ink:var(--ev-ink,var(--text));
   --parts-line:var(--ev-line,var(--line));--parts-soft:var(--ev-soft,var(--panel2));
-  --parts-accent:var(--ev-accent,var(--violet));background:var(--parts-paper)!important;
-  color:var(--parts-ink)!important;border-color:var(--parts-line)!important
+  --parts-accent:var(--ev-accent,var(--violet));background:var(--ev-paper,var(--panel))!important;
+  color:var(--ev-ink,var(--text))!important;border-color:var(--ev-line,var(--line))!important
+ }
+ html[data-theme=dark] #modalLayer:has(#opsCatalogueForm) .modal-card{
+  background:var(--ev-paper,#1b2736)!important;color:var(--ev-ink,#edf3fb)!important
  }
  #modalLayer:has(#opsCatalogueForm) .modal-header{padding:12px 20px;min-height:0}
  #modalLayer:has(#opsCatalogueForm) .modal-header :is(h2,.eyebrow){margin:0}
