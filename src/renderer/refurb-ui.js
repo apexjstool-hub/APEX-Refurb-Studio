@@ -238,7 +238,223 @@ function bindActions(where){where.querySelectorAll('[data-op]').forEach(b=>{b.on
 function jobModal(id){const j=ops.jobs[id];if(!j&&!item(id)){notify('Register asset in Inventory first.');return;}
  showModal('Refurbishment job','APEX / JOB MANAGEMENT',`<form class="modal-body" id="opsJobForm"><div class="ops-form-grid"><label class="field">Asset ID<input readonly value="${esc(id)}"></label><label class="field">Stage<select name="status">${stages.map(v=>`<option ${v===(j?.status||'Received')?'selected':''}>${esc(v)}</option>`).join('')}</select></label><label class="field">Technician<input name="technician" maxlength="90" value="${esc(j?.technician||'')}"></label><label class="field">Priority<select name="priority">${['Low','Normal','High','Urgent'].map(v=>`<option ${v===(j?.priority||'Normal')?'selected':''}>${v}</option>`).join('')}</select></label></div><label class="field">Refurb / repair notes<textarea name="notes" rows="3" maxlength="2500">${esc(j?.notes||'')}</textarea></label><div id="opsFormError" class="form-error"></div><div class="modal-actions"><button class="secondary" type="button" id="opsCancel">Cancel</button><button class="primary" type="submit">Save job</button></div></form>`);
  $('opsCancel').onclick=closeModal;$('opsJobForm').onsubmit=async e=>{e.preventDefault();const r=Object.fromEntries(new FormData(e.target));if(await action({type:'job',assetId:id,...r})){closeModal();}};}
-function partModal(id,kind='replacement'){const cosmetic=kind==='cosmetic';showModal(cosmetic?'Add respray work':'Add part / repair',cosmetic?'REFURB / COSMETIC WORK':'REFURB / PARTS',`<form class="modal-body" id="opsPartForm"><label class="field">${cosmetic?'Respray description':'Part description'}<input name="name" required maxlength="160" placeholder="${cosmetic?'e.g. Full respray or Keyboard respray':'e.g. Dell Latitude 5420 keyboard'}"></label><label class="field">Quantity needed<input type="number" name="qty" min="1" max="999" value="1" required></label><label class="field">Notes<input name="notes" maxlength="200" placeholder="Colour, keyboard layout or compatibility"></label><div class="modal-actions"><button type="button" class="secondary" id="opsCancel">Cancel</button><button type="submit" class="primary">${cosmetic?'Add respray':'Add required part'}</button></div></form>`);$('opsCancel').onclick=closeModal;$('opsPartForm').onsubmit=async e=>{e.preventDefault();const fields=Object.fromEntries(new FormData(e.target));if(cosmetic&&window.ApexRepairWork&&!window.ApexRepairWork.isCosmetic(fields.name)){notify('Include respray or repaint in the cosmetic work description.');return;}if(await action({type:'addPart',assetId:id,...fields}))closeModal();};}
+function partModal(id,kind='replacement'){if(kind!=='cosmetic'){partsCatalogueModal(id);return;}const cosmetic=kind==='cosmetic';showModal(cosmetic?'Add respray work':'Add part / repair',cosmetic?'REFURB / COSMETIC WORK':'REFURB / PARTS',`<form class="modal-body" id="opsPartForm"><label class="field">${cosmetic?'Respray description':'Part description'}<input name="name" required maxlength="160" placeholder="${cosmetic?'e.g. Full respray or Keyboard respray':'e.g. Dell Latitude 5420 keyboard'}"></label><label class="field">Quantity needed<input type="number" name="qty" min="1" max="999" value="1" required></label><label class="field">Notes<input name="notes" maxlength="200" placeholder="Colour, keyboard layout or compatibility"></label><div class="modal-actions"><button type="button" class="secondary" id="opsCancel">Cancel</button><button type="submit" class="primary">${cosmetic?'Add respray':'Add required part'}</button></div></form>`);$('opsCancel').onclick=closeModal;$('opsPartForm').onsubmit=async e=>{e.preventDefault();const fields=Object.fromEntries(new FormData(e.target));if(cosmetic&&window.ApexRepairWork&&!window.ApexRepairWork.isCosmetic(fields.name)){notify('Include respray or repaint in the cosmetic work description.');return;}if(await action({type:'addPart',assetId:id,...fields}))closeModal();};}
+const partsCatalogue = {
+ 'Display': [
+  ['LCD panel', 'lcd|display|screen'], ['Display cable', 'edp|lvds|(?:display|lcd|screen) cable'],
+  ['Screen bezel', 'bezel'], ['Webcam', 'webcam|camera']
+ ],
+ 'Input': [
+  ['Keyboard', 'keyboard|missing keys?|broken keys?'], ['Touchpad', 'touchpad|trackpad'],
+  ['Power button', 'power button']
+ ],
+ 'Power': [
+  ['Battery', 'battery'], ['Charger', 'charger|ac adapter|power adapter'], ['DC-in jack', 'dc[- ]?in|charging port|power jack']
+ ],
+ 'Storage & memory': [
+  ['SSD', 'ssd|nvme|solid state drive'], ['Hard drive', 'hdd|hard drive'], ['RAM', 'ram|memory module'],
+  ['Drive caddy', 'drive caddy|drive bracket']
+ ],
+ 'Case & hinges': [
+  ['Hinge set', 'hinges?'], ['Palmrest', 'palm ?rest|top case'], ['Bottom cover', 'bottom cover|base cover'],
+  ['Display lid', 'display lid|screen lid|lid cover'], ['Rubber feet', 'rubber feet|rubber foot']
+ ],
+ 'Internal components': [
+  ['Cooling fan', 'fan'], ['Heatsink', 'heat ?sink'], ['Motherboard', 'motherboard|mainboard|system board'],
+  ['Wi-Fi card', 'wi[- ]?fi card|wireless card|wlan'], ['Speaker set', 'speakers?'],
+  ['USB daughterboard', 'usb (?:port|board)|daughterboard']
+ ]
+};
+let catalogueStyles;
+function installCatalogueStyles(){
+ if(catalogueStyles)return;
+ catalogueStyles=new CSSStyleSheet();
+ catalogueStyles.replaceSync(`
+ #modalLayer:has(#opsCatalogueForm) .modal-card{width:min(900px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px)}
+ #opsCatalogueForm{display:grid;gap:12px}
+ #opsCatalogueFields{border:0;padding:0;margin:0;min-width:0}
+ #opsCatalogueForm .catalogue-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+ #opsCatalogueForm .catalogue-column{display:grid;gap:8px;align-content:start;min-width:0}
+ #opsCatalogueForm .catalogue-tools{display:flex;gap:8px;align-items:center}
+ #opsCatalogueForm input,#opsCatalogueForm select{min-width:0;width:100%}
+ #opsCatalogueForm input[type=checkbox]{width:auto}
+ #opsCatalogueForm .catalogue-list{overflow:auto;max-height:clamp(115px,32vh,300px);min-height:100px;border:1px solid var(--line);border-radius:8px}
+ #opsCatalogueForm .catalogue-result,#opsCatalogueForm .catalogue-selection{padding:8px 10px;border-bottom:1px solid var(--line)}
+ #opsCatalogueForm .catalogue-result{display:flex;gap:8px;align-items:flex-start}
+ #opsCatalogueForm .catalogue-result:last-child,#opsCatalogueForm .catalogue-selection:last-child{border:0}
+ #opsCatalogueForm .catalogue-result small{display:block;color:inherit;opacity:.8;overflow-wrap:anywhere}
+ #opsCatalogueForm .catalogue-selection{display:grid;gap:6px}
+ #opsCatalogueForm .catalogue-selection h4,#opsCatalogueForm h3,#opsCatalogueForm p{margin:0;overflow-wrap:anywhere}
+ #opsCatalogueForm .catalogue-details{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:8px;align-items:end}
+ #opsCatalogueForm .catalogue-details label{display:grid;gap:2px}
+ #opsCatalogueForm .catalogue-empty{padding:10px}
+ #opsCatalogueForm .modal-actions{margin:0}
+ @media(max-width:650px){#opsCatalogueForm .catalogue-grid{grid-template-columns:1fr}#opsCatalogueForm .catalogue-list{max-height:21vh}}
+`);
+ document.adoptedStyleSheets=[...document.adoptedStyleSheets,catalogueStyles];
+}
+function partsCatalogueModal(id){
+ const asset=item(id);
+ if(!asset){notify('Register asset in Inventory first.');return;}
+ const nameKey=window.ApexPartRequirements.nameKey;
+ const selected=new Map();
+ const added=new Set();
+ const existing=key=>added.has(key)||(ops.jobs[id]?.parts||[]).some(part=>nameKey(part.name)===key);
+ const noteSources=[['Refurbishment notes',asset.refurbNotes],['Engineer notes',asset.engineerNotes],['Job notes',ops.jobs[id]?.notes]];
+ const noteLines=noteSources.flatMap(([source,notes])=>String(notes||'').split(/[\n;.!?]+/).map(line=>({source,line:line.trim()})));
+ const issue=/\b(damag\w*|crack\w*|brok\w*|fault\w*|fail\w*|replac\w*|missing|dead|defect\w*|swollen|flicker\w*|not working|needs?|required|worn|loose)\b/i;
+ const resolved=/\b(no (?:signs? of |visible )?(?:damage|cracks?|faults?)|no replacement|not (?:damaged|broken|required|needed)|replaced|fitted|passed|tested ok|working fine)\b/i;
+ const catalogue=Object.entries(partsCatalogue).flatMap(([category,parts])=>parts.map(([name,aliases])=>({name,category,aliases})));
+ const suggestions=catalogue.flatMap(part=>{
+  const match=new RegExp('\\b(?:'+part.aliases+')\\b','i');
+  const evidence=noteLines.find(({line})=>match.test(line)&&issue.test(line)&&!resolved.test(line));
+  if(!evidence)return [];
+  if(part.name==='LCD panel'&&/\b(?:cable|bezel|lid|hinge)\b/i.test(evidence.line)&&!/\bpanel\b/i.test(evidence.line))return [];
+  return [{...part,...evidence}];
+ });
+ installCatalogueStyles();
+ showModal('Add Parts','REFURB / PARTS',`
+
+ <form class="modal-body" id="opsCatalogueForm">
+  <p class="section-note">${esc(asset.id)} · ${esc(deviceName(asset))}</p>
+  <fieldset id="opsCatalogueFields">
+   <div class="catalogue-grid">
+    <section class="catalogue-column" aria-label="Parts catalogue">
+     <div class="catalogue-tools">
+      <button type="button" id="opsCatalogueTab" class="primary" aria-pressed="true">Catalogue</button>
+      <button type="button" id="opsSuggestionsTab" class="secondary" aria-pressed="false">Smart Suggestions (${suggestions.length})</button>
+     </div>
+     <div class="catalogue-tools">
+      <input id="opsPartSearch" type="search" aria-label="Search parts" placeholder="Search parts">
+      <select id="opsPartCategory" aria-label="Part category"><option value="">All categories</option>${Object.keys(partsCatalogue).map(category=>`<option>${esc(category)}</option>`).join('')}</select>
+     </div>
+     <div class="catalogue-list" id="opsCatalogueResults" aria-label="Available parts"></div>
+     <div class="catalogue-tools">
+      <input id="opsCustomPart" maxlength="160" aria-label="Custom part name" placeholder="Custom part name">
+      <button class="secondary" type="button" id="opsQueueCustom">Add custom</button>
+     </div>
+    </section>
+    <section class="catalogue-column" aria-labelledby="opsSelectedHeading">
+     <h3 id="opsSelectedHeading">Selected parts</h3>
+     <div class="catalogue-list" id="opsPartSelection"></div>
+    </section>
+   </div>
+  </fieldset>
+  <p id="opsPartMessage" role="status" aria-live="polite"></p>
+  <div class="modal-actions"><button type="button" class="secondary" id="opsCancel">Cancel</button><button type="submit" class="primary" id="opsSaveParts">Add parts</button></div>
+ </form>`);
+ const form=$('opsCatalogueForm'),fields=$('opsCatalogueFields'),search=$('opsPartSearch'),category=$('opsPartCategory');
+ const results=$('opsCatalogueResults'),selection=$('opsPartSelection'),message=$('opsPartMessage');
+ const custom=$('opsCustomPart'),cancel=$('opsCancel'),save=$('opsSaveParts'),close=$('modalClose');
+ const catalogueTab=$('opsCatalogueTab'),suggestionsTab=$('opsSuggestionsTab');
+ let showingSuggestions=false,saving=false;
+
+ function renderResults(){
+  const terms=nameKey(search.value).split(' ');
+  const matches=(showingSuggestions?suggestions:catalogue).filter(part=>
+   (showingSuggestions||!category.value||part.category===category.value)&&
+   terms.every(term=>nameKey(part.name+' '+part.category+' '+part.aliases).includes(term)));
+  results.innerHTML=matches.map(part=>{
+   const key=nameKey(part.name),recorded=existing(key);
+   const detail=recorded?'Already on this asset':showingSuggestions?part.source+' · '+part.line.slice(0,180):part.category;
+   return `<label class="catalogue-result"><input type="checkbox" value="${esc(part.name)}" ${recorded?'disabled':selected.has(key)?'checked':''}><span><strong>${esc(part.name)}</strong><small>${esc(detail)}</small></span></label>`;
+  }).join('')||`<p class="catalogue-empty">${showingSuggestions&&!suggestions.length?'No replacement parts suggested by the notes.':'No matching parts.'}</p>`;
+ }
+ function renderSelection(){
+  selection.innerHTML=[...selected].map(([key,part])=>`<article class="catalogue-selection" data-key="${esc(key)}">
+   <h4>${esc(part.name)}</h4>
+   <div class="catalogue-details">
+    <label>Qty<input type="number" data-field="qty" aria-label="Quantity for ${esc(part.name)}" min="1" max="999" required value="${esc(part.qty)}"></label>
+    <label>Notes<input data-field="notes" aria-label="Notes for ${esc(part.name)}" maxlength="200" value="${esc(part.notes)}"></label>
+    <button type="button" class="secondary" aria-label="Remove ${esc(part.name)}">Remove</button>
+   </div>
+  </article>`).join('')||'<p class="catalogue-empty">Select parts or add a custom part.</p>';
+  save.textContent=selected.size?'Add '+selected.size+(selected.size===1?' part':' parts'):'Add parts';
+  save.disabled=saving||!selected.size;
+ }
+ function queuePart(name){
+  const key=nameKey(name);
+  if(!key){message.textContent='Enter a part name.';return false;}
+  if(existing(key)||selected.has(key)){message.textContent=name+' is already on this asset or selected.';return false;}
+  selected.set(key,{name,qty:'1',notes:''});
+  message.textContent='';
+  renderSelection();
+  return true;
+ }
+ function showSuggestions(value){
+  showingSuggestions=value;
+  catalogueTab.className=value?'secondary':'primary';
+  suggestionsTab.className=value?'primary':'secondary';
+  catalogueTab.setAttribute('aria-pressed',String(!value));
+  suggestionsTab.setAttribute('aria-pressed',String(value));
+  category.hidden=value;
+  search.value='';
+  renderResults();
+ }
+ catalogueTab.onclick=()=>showSuggestions(false);
+ suggestionsTab.onclick=()=>showSuggestions(true);
+ search.oninput=category.onchange=renderResults;
+ search.onkeydown=e=>{if(e.key==='Enter')e.preventDefault();};
+ results.onchange=e=>{
+  const checkbox=e.target;
+  if(checkbox.checked){if(!queuePart(checkbox.value))checkbox.checked=false;}
+  else{selected.delete(nameKey(checkbox.value));renderSelection();}
+ };
+ selection.oninput=e=>{
+  const row=e.target.closest('[data-key]');
+  const part=row&&selected.get(row.dataset.key);
+  if(part&&e.target.dataset.field)part[e.target.dataset.field]=e.target.value;
+ };
+ selection.onclick=e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  selected.delete(button.closest('[data-key]').dataset.key);
+  renderResults();
+  renderSelection();
+  search.focus();
+ };
+ const addCustom=()=>{if(queuePart(custom.value.trim())){custom.value='';renderResults();}custom.focus();};
+ $('opsQueueCustom').onclick=addCustom;
+ custom.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addCustom();}};
+ cancel.onclick=closeModal;
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(saving||!selected.size)return;
+  saving=true;
+  save.disabled=cancel.disabled=fields.disabled=true;
+  close.classList.add('hidden');
+  message.textContent='Saving selected parts…';
+  try{
+   const current=await api.workflow();
+   if(!current.ok||!current.workflow)throw Error('Could not refresh the current parts list.');
+   ops=current.workflow;
+   let skipped=0;
+   for(const [key,part] of selected){
+    if(existing(key)){selected.delete(key);skipped++;continue;}
+    if(!await action({type:'addPart',assetId:id,...part}))throw Error('A part could not be saved. You can retry the remaining selection.');
+    added.add(key);
+    selected.delete(key);
+   }
+   if(skipped){
+    message.textContent=skipped+' already recorded. No duplicate parts were added.';
+    cancel.textContent='Close';
+   }else if(form.isConnected)closeModal();
+  }catch(error){
+   message.textContent=error.message||'Unable to save parts. You can retry the remaining selection.';
+  }finally{
+   saving=false;
+   if(form.isConnected){
+    cancel.disabled=fields.disabled=false;
+    close.classList.remove('hidden');
+    renderResults();
+    renderSelection();
+   }
+  }
+ };
+ renderResults();
+ renderSelection();
+ search.focus();
+}
 function bulkReceiveModal(assetId='',ordersOnly=false,replacementsOnly=false){
  const rows=partList().filter(p=>(!replacementsOnly||!window.ApexRepairWork?.isCosmetic(p.name))&&item(p.assetId)&&!['Completed','On Hold'].includes(ops.jobs[p.assetId]?.status)&&p.received<p.qty&&(!assetId||(Array.isArray(assetId)?assetId.includes(p.assetId):p.assetId===assetId))&&(ordersOnly?p.onOrder>0:assetId||orderedBoard(p.assetId,ops.jobs[p.assetId].parts))).map(p=>({...p,receiveNow:ordersOnly?Math.min(p.qty-p.received,p.onOrder):p.qty-p.received}));
  if(!rows.length){notify('No outstanding parts available to receive.');return;}
