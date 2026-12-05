@@ -98,7 +98,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Microdream dispatch rendering failed' }
           npx --no-install electron tests/check-microdream-print.js
           if ($LASTEXITCODE -ne 0) { throw 'Original Microdream paperwork rendering failed' }
-      - name: Verify Smart Parts Catalogue and stock dimensions
+      - name: Verify Label Creation Studio and stock dimensions
         timeout-minutes: 4
         run: |
           npx --no-install electron tests/check-label-designer.js

@@ -53,9 +53,14 @@ function runCatalogue(){
   open();
   const palette=[];
   const geometry=[];
+  const root=document.documentElement;
+  root.classList.add('apex-v34');
+  root.dataset.studioAccent='cobalt';
   const card=$('modalLayer').querySelector('.modal-card');
   for(const theme of ['light','dark']){
-   document.documentElement.dataset.theme=theme;
+   root.dataset.theme=theme;
+   root.dataset.apexDesign=theme==='dark'?'classic':'minimal';
+   await new Promise(resolve=>setTimeout(resolve,300));
    palette.push(getComputedStyle(card).backgroundColor);
    geometry.push([card.getBoundingClientRect().width,getComputedStyle($('opsCatalogueForm').querySelector('.catalogue-grid')).display]);
   }

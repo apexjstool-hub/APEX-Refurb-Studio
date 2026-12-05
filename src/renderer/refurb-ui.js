@@ -270,7 +270,7 @@ function installCatalogueStyles(){
  if(catalogueStyles)return;
  catalogueStyles=new CSSStyleSheet();
  catalogueStyles.replaceSync(`
- #modalLayer:has(#opsCatalogueForm) .modal-card{width:min(900px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px)}
+ #modalLayer:has(#opsCatalogueForm) .modal-card{width:min(900px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);background:var(--ev-paper,var(--panel))!important;color:var(--ev-ink,var(--text))!important;border-color:var(--ev-line,var(--line))!important}
  #opsCatalogueForm{display:grid;gap:12px}
  #opsCatalogueFields{border:0;padding:0;margin:0;min-width:0}
  #opsCatalogueForm .catalogue-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
@@ -278,6 +278,7 @@ function installCatalogueStyles(){
  #opsCatalogueForm .catalogue-tools{display:flex;gap:8px;align-items:center}
  #opsCatalogueForm input,#opsCatalogueForm select{min-width:0;width:100%}
  #opsCatalogueForm input[type=checkbox]{width:auto}
+ #opsCatalogueForm :is(input:not([type=checkbox]),select){background:var(--ev-paper,var(--panel))!important;color:var(--ev-ink,var(--text))!important;border-color:var(--ev-line,var(--line))!important}
  #opsCatalogueForm .catalogue-list{overflow:auto;max-height:clamp(115px,32vh,300px);min-height:100px;border:1px solid var(--line);border-radius:8px}
  #opsCatalogueForm .catalogue-result,#opsCatalogueForm .catalogue-selection{padding:8px 10px;border-bottom:1px solid var(--line)}
  #opsCatalogueForm .catalogue-result{display:flex;gap:8px;align-items:flex-start}
