@@ -5,13 +5,14 @@
 const APEX_LABEL_SIZES={'2x1':[50.8,25.4],'50x30':[50,30],'50x25':[50,25],'60x40':[60,40],'40x30':[40,30],'80x30':[80,30],'75x35':[75,35]};
 let apexLabelChoice='assetDevice',apexLabelSize='2x1',apexLabelData=null,apexLabelCleanup=null,apexLabelDpi=203;
 const apexQuickSpecOptions=[['processor','Processor / CPU'],['ram','RAM'],['storage','Storage / SSD'],['serial','Serial number'],['condition','Condition']];
-let apexQuickSpecFields=[];
+let apexQuickSpecFields=[],apexQuickAlign='center',apexQuickCopies=1;
+function quickPrintDefaults(){try{const p=JSON.parse(localStorage.getItem('apex.quickPrint.v2')||'null');return {fields:apexQuickSpecOptions.map(x=>x[0]).filter(k=>p?.fields?.includes(k)),align:p?.align==='left'?'left':'center'};}catch{return {fields:[],align:'center'};}}
 let apexQuickQA=null,apexQuickBusy=false,apexQuickPreviewObserver=null;
 function quickLabelDate(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 function quickLabelPayload(preview=false){
  const payload={record:apexLabelData,type:apexLabelChoice,size:apexLabelSize,dpi:apexLabelDpi,preview};
  if(!apexLabelData)throw Error('Select an asset first.');
- if(apexLabelChoice==='assetDevice'){if(!String(apexLabelData.model||'').trim())throw Error('Save the device model in Device Details before printing an asset label.');payload.assetOptions={fields:apexQuickSpecOptions.map(x=>x[0]).filter(key=>apexQuickSpecFields.includes(key)),barcodeHeight:'medium',align:'center',detailSize:'normal'};}
+ if(apexLabelChoice==='assetDevice'){if(!String(apexLabelData.model||'').trim())throw Error('Save the device model in Device Details before printing an asset label.');payload.assetOptions={fields:apexQuickSpecOptions.map(x=>x[0]).filter(key=>apexQuickSpecFields.includes(key)),barcodeHeight:'medium',align:apexQuickAlign,detailSize:'normal'};}
  if(apexLabelChoice==='qa')payload.qa=window.ApexCustomLabels.qa(apexQuickQA||{});
  return payload;
 }
@@ -102,50 +103,57 @@ function openAssetPrintDialog(requestedAssetId){
  const record=findAssetForDetails(assetId);
  if(!record){notify('Asset not found. Refresh and try again.');return;}
  if(apexQuickBusy){notify('Finish or cancel the current label output first.');return;}
- apexQuickPreviewObserver?.disconnect();apexLabelData={...record};apexLabelChoice='assetDevice';apexLabelSize='2x1';apexQuickQA=null;apexQuickSpecFields=[];
- showModal('Thermal labels · '+String(record.id),'INVENTORY / LABEL STUDIO',`<div class="modal-body apex-label-dialog">
- <div class="apex-label-workspace"><div class="apex-label-settings">
-  <p class="apex-print-caption">Select a label design and your printer paper size.</p>
+ apexQuickPreviewObserver?.disconnect();apexLabelData={...record};apexLabelChoice='assetDevice';apexLabelSize='2x1';apexQuickQA=null;const prefs=quickPrintDefaults();apexQuickSpecFields=prefs.fields;apexQuickAlign=prefs.align;apexQuickCopies=1;
+ showModal('Thermal labels · '+String(record.id),'INVENTORY / LABEL STUDIO',`<div class="modal-body apex-label-dialog apex-quick-print-v2">
+ <div class="qp-asset-summary">${[['Asset',record.id],['Device', [record.manufacturer,record.model].filter(Boolean).join(' ')],['CPU',record.processor],['RAM',record.ram],['Storage',record.storage],['Serial',record.serial]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+labelEscape(v||'Not recorded')+'</strong></div>').join('')}</div>
+ <div class="apex-label-workspace">
   <div class="apex-label-choices" role="group" aria-label="Label type">
    <button class="apex-label-type selected" type="button" data-label-type="assetDevice"><b>▥ Asset Label</b><small>Code 128 · Asset ID and device model</small></button>
    <button class="apex-label-type" type="button" data-label-type="refurb"><b>▦ Refurb QR Label</b><small>Same QR format as APEX Diagnostics</small></button>
    <button class="apex-label-type" type="button" data-label-type="qa"><b>QA Sticker</b><small>Saved serial number · Technician · Date</small></button>
   </div>
-  <div id="apexQuickAssetFields" class="apex-quick-qa-fields">
-   <strong>Include specifications</strong>
-   <div role="group" aria-label="Optional asset label specifications" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-    ${apexQuickSpecOptions.map(([key,title])=>'<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-quick-spec="'+key+'"> '+title+'</label>').join('')}
+  <div class="apex-label-settings">
+  <div id="apexQuickAssetFields" class="qp-panel">
+   <h3>Label content</h3><p class="qp-note">Choose what to include on the label.</p><div class="qp-required">✓ Asset ID &amp; device model · always included</div><div class="qp-spec-grid" role="group" aria-label="Optional asset label specifications">
+    ${apexQuickSpecOptions.map(([key,title])=>'<label><input type="checkbox" data-quick-spec="'+key+'"> <span>'+title+'</span></label>').join('')}
    </div>
-   <p class="apex-quick-qa-help">Asset ID, model and barcode are always included.</p>
+   <div class="qp-presets"><button type="button" class="secondary" data-qp-preset="standard">Standard</button><button type="button" class="secondary" data-qp-preset="full">Full specs</button><button type="button" class="secondary" data-qp-preset="minimal">Minimal</button></div>
+   <label class="field">Text alignment<select id="apexQuickAlign"><option value="center">Centre</option><option value="left">Left</option></select></label>
   </div>
-  <div id="apexQuickQAFields" class="apex-quick-qa-fields" hidden>
+  <div id="apexQuickQRFields" class="qp-panel" hidden><h3>Refurb QR content</h3><p>Asset ID, manufacturer, model and serial number are encoded automatically.</p><p class="qp-note">Compatible with APEX Diagnostics. QR format unchanged.</p></div><div id="apexQuickQAFields" class="apex-quick-qa-fields qp-panel" hidden><h3>QA sticker</h3>
    <div class="apex-quick-qa-meta"><span>Serial number</span><strong>${labelEscape(record.serial||"Not recorded — blank on sticker")}</strong></div>
    <label class="field apex-label-size-select">Technician<select id="apexQuickTechnician" disabled><option value="">Loading saved technicians…</option></select></label>
    <p id="apexQuickTechnicianHelp" class="apex-quick-qa-help" role="status"></p>
    <button type="button" class="secondary" id="apexQuickManageTech">Manage technicians</button>
   </div>
-  <label class="field apex-label-size-select">Label size<select id="apexPrintLabelSize"><option value="2x1" selected>2 × 1 inch · 50.8 × 25.4 mm</option></select></label>
+  <div class="qp-panel qp-print-options"><h3>Print options</h3><div class="qp-print-grid"><label class="field apex-label-size-select">Label size<select id="apexPrintLabelSize"><option value="2x1" selected>2 × 1 inch · 50.8 × 25.4 mm</option></select></label>
   <label class="field apex-label-size-select">Printer resolution<select id="apexPrintLabelDpi"><option value="203">203 dpi · Zebra GK420t</option><option value="300">300 dpi</option><option value="600">600 dpi</option></select></label>
-  <div class="apex-label-help"><strong>2 × 1 inch thermal labels:</strong> Select <b>50.8 × 25.4 mm</b> paper in your printer driver. Match the actual printer resolution (GK420t: 203 dpi), use Actual size / 100%, no margins and one label per page. Use <b>Save label PDF</b> for an exact-size PDF.</div>
+</div><label class="field">Copies<input id="apexQuickCopies" type="number" min="1" max="20" value="1"></label><details class="qp-note"><summary>Printer &amp; media instructions</summary>Use 50.8 × 25.4 mm stock, actual size (100%), matching printer resolution and no margins.</details></div>
  </div><div class="apex-label-display"><div class="apex-label-preview-title">LIVE LABEL PREVIEW · ${labelEscape(record.id)}</div><div id="apexLabelPreview" class="apex-label-preview"></div>
- <div class="apex-label-preview-desc" id="apexLabelDescription">Barcode encodes only ${labelEscape(record.id)}.</div></div></div>
- <div class="modal-actions apex-label-footer"><button class="secondary" type="button" id="apexLabelCancel">Cancel</button><button class="secondary" type="button" id="apexLabelCustom">Custom labels</button><button class="secondary" type="button" id="apexLabelSavePdf">Save label PDF</button><button class="primary" type="button" id="apexLabelPrintNow">▣ Print label</button></div></div>`);
+ <div class="qp-panel qp-media"><h3>Printer &amp; media</h3><p>2 × 1 inch thermal stock · <span id="qpDpiText">203</span> dpi</p><p class="qp-note">Printer selected in the native print dialog.</p></div><div class="apex-label-preview-desc" id="apexLabelDescription">Barcode encodes only ${labelEscape(record.id)}.</div></div></div>
+ <div class="modal-actions apex-label-footer"><button type="button" class="secondary" id="qpSaveDefault">☆ Save as default</button><button class="secondary" type="button" id="apexLabelCancel">Cancel</button><button class="secondary" type="button" id="apexLabelCustom">Custom labels</button><button class="secondary" type="button" id="apexLabelSavePdf">Save label PDF</button><button class="primary" type="button" id="apexLabelPrintNow">▣ Print label</button></div></div>`);
  document.querySelectorAll('[data-label-type]').forEach(button=>button.onclick=()=>{
   if(apexQuickBusy)return;
   apexLabelChoice=button.dataset.labelType;
   $('apexQuickQAFields').hidden=apexLabelChoice!=='qa';
-  $('apexQuickAssetFields').hidden=apexLabelChoice!=='assetDevice';
+  $('apexQuickAssetFields').hidden=apexLabelChoice!=='assetDevice';$('apexQuickQRFields').hidden=apexLabelChoice!=='refurb';$('qpSaveDefault').hidden=apexLabelChoice!=='assetDevice';
   document.querySelectorAll('[data-label-type]').forEach(b=>b.classList.toggle('selected',b===button));
   drawLabelPreview();
  });
  $('apexQuickAssetFields').querySelectorAll('[data-quick-spec]').forEach(input=>input.onchange=()=>{if(apexQuickBusy)return;apexQuickSpecFields=[...$('apexQuickAssetFields').querySelectorAll('[data-quick-spec]:checked')].map(x=>x.dataset.quickSpec);drawLabelPreview();});
+ const syncSpecs=()=>{$('apexQuickAssetFields').querySelectorAll('[data-quick-spec]').forEach(x=>x.checked=apexQuickSpecFields.includes(x.dataset.quickSpec));};
+ syncSpecs();
+ document.querySelectorAll('[data-qp-preset]').forEach(b=>b.onclick=()=>{if(apexQuickBusy)return;apexQuickSpecFields=b.dataset.qpPreset==='full'?apexQuickSpecOptions.map(x=>x[0]):b.dataset.qpPreset==='standard'?['processor','ram','storage']:[];syncSpecs();drawLabelPreview();});
+ $('apexQuickAlign').value=apexQuickAlign;$('apexQuickAlign').onchange=e=>{apexQuickAlign=e.target.value;drawLabelPreview();};
+ $('apexQuickCopies').onchange=e=>{apexQuickCopies=Math.max(1,Math.min(20,Math.trunc(Number(e.target.value)||1)));e.target.value=String(apexQuickCopies);$('apexLabelPrintNow').textContent='Print '+(apexQuickCopies===1?'label':apexQuickCopies+' labels');};
+ $('qpSaveDefault').onclick=()=>{try{localStorage.setItem('apex.quickPrint.v2',JSON.stringify({fields:apexQuickSpecFields,align:apexQuickAlign}));notify('Quick print defaults saved on this PC.');}catch{notify('Unable to save defaults.');}};
  const technician=$('apexQuickTechnician');
  technician.onchange=()=>{if(apexQuickBusy)return;apexQuickQA=technician.value?{technician:technician.value,serial:String(record.serial||'').trim(),createdDate:quickLabelDate()}:null;drawLabelPreview();};
  $('apexQuickManageTech').onclick=()=>{if(apexQuickBusy)return;closeModal();window.ApexLabelStudio?.open('qaStickers');};
  if(window.apexInventory?.labelStudioSettings)loadQuickTechnicians(technician,$('apexQuickTechnicianHelp'));else $('apexQuickTechnicianHelp').textContent='Saved technicians require installed APEX.';
  $('apexPrintLabelSize').onchange=e=>{apexLabelSize=e.target.value;drawLabelPreview();};
- $('apexPrintLabelDpi').value=String(apexLabelDpi);
- $('apexPrintLabelDpi').onchange=e=>{apexLabelDpi=Number(e.target.value);drawLabelPreview();};
+ $('apexPrintLabelDpi').value=String(apexLabelDpi);$('qpDpiText').textContent=String(apexLabelDpi);
+ $('apexPrintLabelDpi').onchange=e=>{apexLabelDpi=Number(e.target.value);$('qpDpiText').textContent=String(apexLabelDpi);drawLabelPreview();};
  $('apexLabelCancel').onclick=closeModal;
  $('apexLabelCustom').onclick=()=>{closeModal();window.ApexLabelStudio?.openForAsset(record.id);};
  $('apexLabelPrintNow').onclick=printSelectedAssetLabel;
@@ -182,10 +190,10 @@ async function outputDesktopLabel(mode){
  if(apexQuickBusy)return;
  const method=mode==='pdf'?window.apexInventory?.saveLabelPdf:window.apexInventory?.printAssetLabel;
  if(!method){notify('Label output requires installed APEX.');return;}
- let payload;try{payload=quickLabelPayload(false);}catch(error){notify(error.message);return;}
+ let payload;try{payload=quickLabelPayload(false);if(apexQuickCopies>1)payload.records=Array.from({length:apexQuickCopies},()=>({...payload.record}));}catch(error){notify(error.message);return;}
  const original=$('apexLabelPrintNow');
  apexQuickBusy=true;quickLabelButtons(false);
- const controls=[...document.querySelectorAll('.apex-label-dialog [data-label-type],.apex-label-dialog select,.apex-label-dialog [data-quick-spec],#apexQuickManageTech,#apexLabelCustom')];
+ const controls=[...document.querySelectorAll('.apex-label-dialog [data-label-type],.apex-label-dialog select,.apex-label-dialog [data-quick-spec],.apex-label-dialog [data-qp-preset],#apexQuickCopies,#qpSaveDefault,#apexQuickManageTech,#apexLabelCustom')];
  const previous=controls.map(control=>control.disabled);controls.forEach(control=>control.disabled=true);
  try{
   const result=await method(payload);
