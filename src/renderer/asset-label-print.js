@@ -104,8 +104,8 @@ function openAssetPrintDialog(requestedAssetId){
  if(!record){notify('Asset not found. Refresh and try again.');return;}
  if(apexQuickBusy){notify('Finish or cancel the current label output first.');return;}
  apexQuickPreviewObserver?.disconnect();apexLabelData={...record};apexLabelChoice='assetDevice';apexLabelSize='2x1';apexQuickQA=null;const prefs=quickPrintDefaults();apexQuickSpecFields=prefs.fields;apexQuickAlign=prefs.align;apexQuickCopies=1;
- showModal('Thermal labels · '+String(record.id),'INVENTORY / LABEL STUDIO',`<div class="modal-body apex-label-dialog apex-quick-print-v2">
- <div class="qp-asset-summary">${[['Asset',record.id],['Device', [record.manufacturer,record.model].filter(Boolean).join(' ')],['CPU',record.processor],['RAM',record.ram],['Storage',record.storage],['Serial',record.serial]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+labelEscape(v||'Not recorded')+'</strong></div>').join('')}</div>
+ showModal('Smart Print · '+String(record.id),'INVENTORY / PRINT LABEL',`<div class="modal-body apex-label-dialog apex-quick-print-v2 apex-smart-print">
+ <div class="qp-device-line">${labelEscape(window.ApexAssetLabelQR.deviceName(record))} · Asset ${labelEscape(record.id)}</div>
  <div class="apex-label-workspace">
   <div class="apex-label-choices" role="group" aria-label="Label type">
    <button class="apex-label-type selected" type="button" data-label-type="assetDevice"><b>▥ Asset Label</b><small>Code 128 · Asset ID and device model</small></button>
@@ -115,10 +115,10 @@ function openAssetPrintDialog(requestedAssetId){
   <div class="apex-label-settings">
   <div id="apexQuickAssetFields" class="qp-panel">
    <h3>Label content</h3><p class="qp-note">Choose what to include on the label.</p><div class="qp-required">✓ Asset ID &amp; device model · always included</div><div class="qp-spec-grid" role="group" aria-label="Optional asset label specifications">
-    ${apexQuickSpecOptions.map(([key,title])=>'<label><input type="checkbox" data-quick-spec="'+key+'"> <span>'+title+'</span></label>').join('')}
+    ${apexQuickSpecOptions.map(([key,title])=>'<label><span><strong>'+title+'</strong><small>'+labelEscape(record[key]||'Not recorded')+'</small></span><input type="checkbox" data-quick-spec="'+key+'"></label>').join('')}
    </div>
    <div class="qp-presets"><button type="button" class="secondary" data-qp-preset="standard">Standard</button><button type="button" class="secondary" data-qp-preset="full">Full specs</button><button type="button" class="secondary" data-qp-preset="minimal">Minimal</button></div>
-   <label class="field">Text alignment<select id="apexQuickAlign"><option value="center">Centre</option><option value="left">Left</option></select></label>
+   <details class="qp-note"><summary>Advanced print options</summary><label class="field">Text alignment<select id="apexQuickAlign"><option value="center">Centre</option><option value="left">Left</option></select></label></details>
   </div>
   <div id="apexQuickQRFields" class="qp-panel" hidden><h3>Refurb QR content</h3><p>Asset ID, manufacturer, model and serial number are encoded automatically.</p><p class="qp-note">Compatible with APEX Diagnostics. QR format unchanged.</p></div><div id="apexQuickQAFields" class="apex-quick-qa-fields qp-panel" hidden><h3>QA sticker</h3>
    <div class="apex-quick-qa-meta"><span>Serial number</span><strong>${labelEscape(record.serial||"Not recorded — blank on sticker")}</strong></div>
@@ -126,11 +126,11 @@ function openAssetPrintDialog(requestedAssetId){
    <p id="apexQuickTechnicianHelp" class="apex-quick-qa-help" role="status"></p>
    <button type="button" class="secondary" id="apexQuickManageTech">Manage technicians</button>
   </div>
-  <div class="qp-panel qp-print-options"><h3>Print options</h3><div class="qp-print-grid"><label class="field apex-label-size-select">Label size<select id="apexPrintLabelSize"><option value="2x1" selected>2 × 1 inch · 50.8 × 25.4 mm</option></select></label>
-  <label class="field apex-label-size-select">Printer resolution<select id="apexPrintLabelDpi"><option value="203">203 dpi · Zebra GK420t</option><option value="300">300 dpi</option><option value="600">600 dpi</option></select></label>
-</div><label class="field">Copies<input id="apexQuickCopies" type="number" min="1" max="20" value="1"></label><details class="qp-note"><summary>Printer &amp; media instructions</summary>Use 50.8 × 25.4 mm stock, actual size (100%), matching printer resolution and no margins.</details></div>
  </div><div class="apex-label-display"><div class="apex-label-preview-title">LIVE LABEL PREVIEW · ${labelEscape(record.id)}</div><div id="apexLabelPreview" class="apex-label-preview"></div>
- <div class="qp-panel qp-media"><h3>Printer &amp; media</h3><p>2 × 1 inch thermal stock · <span id="qpDpiText">203</span> dpi</p><p class="qp-note">Printer selected in the native print dialog.</p></div><div class="apex-label-preview-desc" id="apexLabelDescription">Barcode encodes only ${labelEscape(record.id)}.</div></div></div>
+  <div class="qp-panel qp-print-options"><h3>Thermal printer</h3><div class="qp-print-grid"><label class="field apex-label-size-select">Label size<select id="apexPrintLabelSize"><option value="2x1" selected>2 × 1 inch · 50.8 × 25.4 mm</option></select></label>
+  <label class="field apex-label-size-select">Printer resolution<select id="apexPrintLabelDpi"><option value="203">203 dpi · Zebra GK420t</option><option value="300">300 dpi</option><option value="600">600 dpi</option></select></label>
+</div><div class="qp-copy-row"><label for="apexQuickCopies">Copies</label><button type="button" class="secondary" id="qpMinus">−</button><input id="apexQuickCopies" type="number" min="1" max="20" value="1"><button type="button" class="secondary" id="qpPlus">+</button></div><details class="qp-note"><summary>Printer &amp; media instructions</summary>Use 50.8 × 25.4 mm stock, actual size (100%), matching printer resolution and no margins.</details></div>
+<span id="qpDpiText" hidden>203</span><div class="apex-label-preview-desc" id="apexLabelDescription">Barcode encodes only ${labelEscape(record.id)}.</div></div></div>
  <div class="modal-actions apex-label-footer"><button type="button" class="secondary" id="qpSaveDefault">☆ Save as default</button><button class="secondary" type="button" id="apexLabelCancel">Cancel</button><button class="secondary" type="button" id="apexLabelCustom">Custom labels</button><button class="secondary" type="button" id="apexLabelSavePdf">Save label PDF</button><button class="primary" type="button" id="apexLabelPrintNow">▣ Print label</button></div></div>`);
  document.querySelectorAll('[data-label-type]').forEach(button=>button.onclick=()=>{
   if(apexQuickBusy)return;
@@ -146,6 +146,7 @@ function openAssetPrintDialog(requestedAssetId){
  document.querySelectorAll('[data-qp-preset]').forEach(b=>b.onclick=()=>{if(apexQuickBusy)return;apexQuickSpecFields=b.dataset.qpPreset==='full'?apexQuickSpecOptions.map(x=>x[0]):b.dataset.qpPreset==='standard'?['processor','ram','storage']:[];syncSpecs();drawLabelPreview();});
  $('apexQuickAlign').value=apexQuickAlign;$('apexQuickAlign').onchange=e=>{apexQuickAlign=e.target.value;drawLabelPreview();};
  $('apexQuickCopies').onchange=e=>{apexQuickCopies=Math.max(1,Math.min(20,Math.trunc(Number(e.target.value)||1)));e.target.value=String(apexQuickCopies);$('apexLabelPrintNow').textContent='Print '+(apexQuickCopies===1?'label':apexQuickCopies+' labels');};
+ for(const [id,delta] of [['qpMinus',-1],['qpPlus',1]])$(id).onclick=()=>{if(apexQuickBusy)return;const input=$('apexQuickCopies');input.value=String(apexQuickCopies+delta);input.onchange({target:input});};
  $('qpSaveDefault').onclick=()=>{try{localStorage.setItem('apex.quickPrint.v2',JSON.stringify({fields:apexQuickSpecFields,align:apexQuickAlign}));notify('Quick print defaults saved on this PC.');}catch{notify('Unable to save defaults.');}};
  const technician=$('apexQuickTechnician');
  technician.onchange=()=>{if(apexQuickBusy)return;apexQuickQA=technician.value?{technician:technician.value,serial:String(record.serial||'').trim(),createdDate:quickLabelDate()}:null;drawLabelPreview();};
@@ -193,7 +194,7 @@ async function outputDesktopLabel(mode){
  let payload;try{payload=quickLabelPayload(false);if(apexQuickCopies>1)payload.records=Array.from({length:apexQuickCopies},()=>({...payload.record}));}catch(error){notify(error.message);return;}
  const original=$('apexLabelPrintNow');
  apexQuickBusy=true;quickLabelButtons(false);
- const controls=[...document.querySelectorAll('.apex-label-dialog [data-label-type],.apex-label-dialog select,.apex-label-dialog [data-quick-spec],.apex-label-dialog [data-qp-preset],#apexQuickCopies,#qpSaveDefault,#apexQuickManageTech,#apexLabelCustom')];
+ const controls=[...document.querySelectorAll('.apex-label-dialog [data-label-type],.apex-label-dialog select,.apex-label-dialog [data-quick-spec],.apex-label-dialog [data-qp-preset],#apexQuickCopies,#qpMinus,#qpPlus,#qpSaveDefault,#apexQuickManageTech,#apexLabelCustom')];
  const previous=controls.map(control=>control.disabled);controls.forEach(control=>control.disabled=true);
  try{
   const result=await method(payload);
