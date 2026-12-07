@@ -386,6 +386,9 @@ function partsCatalogueModal(id){
   </div>
  </form>`);
  const form=$('opsCatalogueForm'),fields=$('opsCatalogueFields'),search=$('opsPartSearch'),category=$('opsPartCategory');
+ // Scope the palette to this modal for its lifetime, including live theme changes.
+ const card=form.closest('.modal-card');
+ if(card){const previous=['background-color','color'].map(key=>[key,card.style.getPropertyValue(key),card.style.getPropertyPriority(key)]);card.style.setProperty('background-color','var(--parts-paper)','important');card.style.setProperty('color','var(--parts-ink)','important');const observer=new MutationObserver(()=>{if(form.isConnected)return;observer.disconnect();for(const [key,value,priority] of previous){if(value)card.style.setProperty(key,value,priority);else card.style.removeProperty(key);}});observer.observe(card,{childList:true,subtree:true});}
  const results=$('opsCatalogueResults'),selection=$('opsPartSelection'),message=$('opsPartMessage');
  const custom=$('opsCustomPart'),cancel=$('opsCancel'),save=$('opsSaveParts'),close=$('modalClose');
  const catalogueTab=$('opsCatalogueTab'),suggestionsTab=$('opsSuggestionsTab'),count=$('opsSelectedCount');
