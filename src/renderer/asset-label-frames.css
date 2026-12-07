@@ -7,3 +7,34 @@
 
 .apex-label-preview:has(.apex-isolated-label-preview){flex:0 0 auto!important;min-height:0!important;height:auto!important;overflow:visible!important}
 .apex-isolated-label-preview{min-height:0!important;max-height:none!important;overflow:hidden}
+
+/* Quick Print Studio only: independent of custom label designer. */
+#modalLayer:has(.apex-quick-print-v2) .modal-card{width:min(1180px,calc(100vw - 32px))!important;max-width:none!important;max-height:calc(100dvh - 28px)!important}
+.apex-quick-print-v2{--qp-paper:var(--ev-paper,var(--panel));--qp-ink:var(--ev-ink,var(--text));--qp-line:var(--ev-line,var(--line));--qp-soft:var(--ev-soft,var(--panel2));--qp-accent:var(--ev-accent,var(--violet));color:var(--qp-ink);padding:16px 20px!important}
+.apex-quick-print-v2 [hidden]{display:none!important}
+.apex-quick-print-v2 .qp-asset-summary{display:grid;grid-template-columns:.6fr 1.4fr 1.6fr .8fr 1fr 1fr;gap:12px;padding:12px;border:1px solid var(--qp-line);border-radius:9px;background:var(--qp-soft);margin-bottom:14px}
+.apex-quick-print-v2 .qp-asset-summary div{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere;font-size:13px}
+.apex-quick-print-v2 .qp-asset-summary small,.apex-quick-print-v2 .qp-note{opacity:.8;font-size:12px}
+.apex-quick-print-v2 .apex-label-workspace{display:grid!important;grid-template-columns:140px minmax(270px,1fr) minmax(290px,1.1fr);gap:12px;align-items:start}
+.apex-quick-print-v2 .apex-label-choices{display:flex!important;flex-direction:column;gap:8px;margin:0}
+.apex-quick-print-v2 .apex-label-type{min-height:68px;border-radius:8px!important;padding:10px!important;text-align:left!important}
+.apex-quick-print-v2 .apex-label-type small{font-size:11px}
+.apex-quick-print-v2 .apex-label-settings,.apex-quick-print-v2 .apex-label-display{display:flex;flex-direction:column;gap:10px;min-width:0}
+.apex-quick-print-v2 .qp-panel{padding:12px;border:1px solid var(--qp-line);border-radius:9px;background:var(--qp-paper);display:grid;gap:9px;margin:0}
+.apex-quick-print-v2 .qp-panel h3{font-size:15px;margin:0;color:var(--qp-ink)}
+.apex-quick-print-v2 .qp-panel p{margin:0}
+.apex-quick-print-v2 .qp-required{font-size:12px;background:var(--qp-soft);padding:8px;border-radius:6px}
+.apex-quick-print-v2 .qp-spec-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.apex-quick-print-v2 .qp-spec-grid label{display:flex!important;align-items:center;gap:7px;border:1px solid var(--qp-line);border-radius:6px;padding:8px;min-width:0;font-size:12px;cursor:pointer}
+.apex-quick-print-v2 .qp-spec-grid input[type=checkbox]{width:16px!important;height:16px!important;min-width:16px;margin:0!important;accent-color:var(--qp-accent)}
+.apex-quick-print-v2 .qp-presets{display:flex;gap:5px;flex-wrap:wrap}
+.apex-quick-print-v2 .qp-presets button{flex:1;font-size:12px;padding:6px!important;min-height:30px}
+.apex-quick-print-v2 .qp-print-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.apex-quick-print-v2 .field{min-width:0;margin:0!important;display:grid;gap:4px;font-size:12px}
+.apex-quick-print-v2 :is(select,input[type=number]){width:100%;min-width:0;min-height:34px!important;border-radius:7px!important;padding:5px 8px!important;font-size:12px!important;background:var(--qp-paper);color:var(--qp-ink)}
+.apex-quick-print-v2 .apex-quick-qa-meta{display:flex;justify-content:space-between;gap:12px}
+.apex-quick-print-v2 .apex-label-preview{border-radius:8px;min-height:140px;max-width:100%}
+.apex-quick-print-v2 .apex-label-footer{margin-top:12px;padding-top:12px;gap:7px}
+.apex-quick-print-v2 #qpSaveDefault{margin-right:auto}
+@media(max-width:850px){.apex-quick-print-v2 .apex-label-workspace{grid-template-columns:1fr 1fr}.apex-quick-print-v2 .apex-label-choices{grid-column:1/-1;flex-direction:row}.apex-quick-print-v2 .apex-label-type{flex:1;min-height:48px}.apex-quick-print-v2 .qp-asset-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:580px){.apex-quick-print-v2 .apex-label-workspace{grid-template-columns:1fr}.apex-quick-print-v2 .qp-spec-grid{grid-template-columns:1fr 1fr}}
