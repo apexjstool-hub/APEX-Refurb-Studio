@@ -388,7 +388,23 @@ function partsCatalogueModal(id){
  const form=$('opsCatalogueForm'),fields=$('opsCatalogueFields'),search=$('opsPartSearch'),category=$('opsPartCategory');
  // Scope the palette to this modal for its lifetime, including live theme changes.
  const card=form.closest('.modal-card');
- if(card){const previous=['background-color','color'].map(key=>[key,card.style.getPropertyValue(key),card.style.getPropertyPriority(key)]);card.style.setProperty('background-color','var(--parts-paper)','important');card.style.setProperty('color','var(--parts-ink)','important');const observer=new MutationObserver(()=>{if(form.isConnected)return;observer.disconnect();for(const [key,value,priority] of previous){if(value)card.style.setProperty(key,value,priority);else card.style.removeProperty(key);}});observer.observe(card,{childList:true,subtree:true});}
+ if(card){
+  const keys=['background','color','transition','animation'];
+  const previous=keys.map(key=>[key,card.style.getPropertyValue(key),card.style.getPropertyPriority(key)]);
+  const root=document.documentElement;
+  const applyPalette=()=>{
+   const palette=getComputedStyle(root),dark=root.dataset.theme==='dark';
+   card.style.setProperty('transition','none','important');
+   card.style.setProperty('animation','none','important');
+   card.style.setProperty('background',palette.getPropertyValue('--ev-paper').trim()||(dark?'#1b2736':'#ffffff'),'important');
+   card.style.setProperty('color',palette.getPropertyValue('--ev-ink').trim()||(dark?'#edf3fb':'#25374f'),'important');
+  };
+  applyPalette();
+  const themeObserver=new MutationObserver(()=>{if(form.isConnected)applyPalette();});
+  themeObserver.observe(root,{attributes:true,attributeFilter:['data-theme','data-apex-design','class','style']});
+  const observer=new MutationObserver(()=>{if(form.isConnected)return;observer.disconnect();themeObserver.disconnect();for(const [key,value,priority] of previous){if(value)card.style.setProperty(key,value,priority);else card.style.removeProperty(key);}});
+  observer.observe(card,{childList:true,subtree:true});
+ }
  const results=$('opsCatalogueResults'),selection=$('opsPartSelection'),message=$('opsPartMessage');
  const custom=$('opsCustomPart'),cancel=$('opsCancel'),save=$('opsSaveParts'),close=$('modalClose');
  const catalogueTab=$('opsCatalogueTab'),suggestionsTab=$('opsSuggestionsTab'),count=$('opsSelectedCount');
