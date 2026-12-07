@@ -38,3 +38,30 @@
 .apex-quick-print-v2 #qpSaveDefault{margin-right:auto}
 @media(max-width:850px){.apex-quick-print-v2 .apex-label-workspace{grid-template-columns:1fr 1fr}.apex-quick-print-v2 .apex-label-choices{grid-column:1/-1;flex-direction:row}.apex-quick-print-v2 .apex-label-type{flex:1;min-height:48px}.apex-quick-print-v2 .qp-asset-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:580px){.apex-quick-print-v2 .apex-label-workspace{grid-template-columns:1fr}.apex-quick-print-v2 .qp-spec-grid{grid-template-columns:1fr 1fr}}
+
+/* Smart Print compact popup; scoped to individual asset printing. */
+#modalLayer:has(.apex-smart-print) .modal-card{width:min(960px,calc(100vw - 28px))!important;max-height:calc(100dvh - 24px)!important}
+.apex-smart-print{padding:8px 16px!important}
+.apex-smart-print .qp-device-line{font-size:13px;font-weight:600;margin-bottom:8px}
+.apex-smart-print .apex-label-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px}
+.apex-smart-print .apex-label-choices{grid-column:1/-1;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.apex-smart-print .apex-label-type{min-height:42px!important;padding:6px 9px!important}
+.apex-smart-print .apex-label-type small{font-size:10px}
+.apex-smart-print .qp-panel{padding:8px;gap:5px}
+.apex-smart-print .qp-spec-grid{grid-template-columns:1fr;gap:2px}
+.apex-smart-print .qp-spec-grid label{justify-content:space-between;padding:3px 7px;min-height:29px;border:0;border-bottom:1px solid var(--qp-line);border-radius:3px}
+.apex-smart-print .qp-spec-grid label span{display:grid;gap:0;min-width:0}
+.apex-smart-print .qp-spec-grid label small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}
+.apex-smart-print .qp-spec-grid label:has(:checked){background:var(--qp-soft)}
+.apex-smart-print .qp-required{padding:4px 6px}
+.apex-smart-print .apex-label-settings,.apex-smart-print .apex-label-display{gap:6px}
+.apex-smart-print .qp-copy-row{display:flex;gap:5px;align-items:center}
+.apex-smart-print .qp-copy-row label{margin-right:auto;font-size:12px}
+.apex-smart-print .qp-copy-row input{width:48px;text-align:center}
+.apex-smart-print .qp-copy-row button{min-height:28px;padding:2px 10px}
+.apex-smart-print .apex-label-preview{width:min(100%,360px);align-self:center;padding:6px;min-height:90px}
+.apex-smart-print .apex-label-preview-desc{font-size:10px;line-height:1.25}
+.apex-smart-print .apex-label-footer{margin-top:6px;padding-top:6px}
+.apex-smart-print .qp-note summary{cursor:pointer}
+@media(max-height:760px){.apex-smart-print .apex-label-preview{width:min(100%,290px)}.apex-smart-print .qp-panel{padding:6px;gap:4px}.apex-smart-print .apex-label-type small{display:none}.apex-smart-print .qp-spec-grid label{padding:2px 6px}.apex-smart-print .qp-device-line{margin-bottom:4px}}
+@media(max-width:580px){.apex-smart-print .apex-label-workspace{grid-template-columns:1fr}}
