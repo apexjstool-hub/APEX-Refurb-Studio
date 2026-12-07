@@ -277,8 +277,8 @@ function installCatalogueStyles(){
   --parts-accent:var(--ev-accent,var(--violet));background:var(--ev-paper,var(--panel))!important;
   color:var(--ev-ink,var(--text))!important;border-color:var(--ev-line,var(--line))!important
  }
- html[data-theme=dark] #modalLayer:has(#opsCatalogueForm) .modal-card{
-  background:var(--ev-paper,#1b2736)!important;color:var(--ev-ink,#edf3fb)!important
+ html[data-theme] #modalLayer#modalLayer:has(#opsCatalogueForm) .modal-card{
+  background-color:var(--parts-paper)!important;color:var(--parts-ink)!important
  }
  #modalLayer:has(#opsCatalogueForm) .modal-header{padding:12px 20px;min-height:0}
  #modalLayer:has(#opsCatalogueForm) .modal-header :is(h2,.eyebrow){margin:0}
