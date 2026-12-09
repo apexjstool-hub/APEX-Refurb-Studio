@@ -97,3 +97,5 @@
  .apex-connect-drag-label small{display:none}
  .apex-connect-clear-thread{padding:6px!important;font-size:9px!important}
 }
+
+.apex-connect-message-text .apex-connect-web-link{color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:600;overflow-wrap:anywhere;cursor:pointer}.apex-connect-message-text .apex-connect-web-link:hover{opacity:.8}.apex-connect-message-text .apex-connect-web-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}
