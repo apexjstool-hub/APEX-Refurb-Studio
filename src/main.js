@@ -875,6 +875,14 @@ app.whenReady().then(()=>{
   const r=await hubRequest('GET','/v1/connect/devices');
   return {...r,mode:'shared'};
  }));
+ ipcMain.handle('inventory:connectOpenWebLink',secured(async value=>{
+  try{
+   if(typeof value!=='string'||value.length>4096||/[\u0000-\u0020\u007f]/.test(value))throw Error('Invalid website link.');
+   const url=new URL(value);
+   if(!['http:','https:'].includes(url.protocol)||!url.hostname||url.username||url.password)throw Error('Only ordinary HTTP and HTTPS websites can be opened.');
+   await shell.openExternal(url.href);return {ok:true};
+  }catch{return {ok:false,error:'Unable to open this website link.'};}
+ }));
  ipcMain.handle('inventory:connectList',secured(async()=>{const data=await apexConnect.list();return data?.ok?{...data,isAdmin:authMode==='cloud'&&cloudUserRole==='admin'}:data;}));
  ipcMain.handle('inventory:connectHistory',secured(recipient=>apexConnect.history(recipient)));
  ipcMain.handle('inventory:connectSend',secured(input=>apexConnect.send(input)));
