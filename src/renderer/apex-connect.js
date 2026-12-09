@@ -7,6 +7,25 @@
  const page=document.getElementById('connectPage'),pageHost=document.getElementById('apexConnectPageHost');
  if(!api?.connectList||!button||!drawer||!page)return;
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function messageLinks(value){
+  const body=String(value??'');
+  const pattern=/(?:^|[\s(\[<{])((?:https?:\/\/|www\.)[^\s<>"'\x60]+)/gi;
+  let html='',offset=0;
+  for(const match of body.matchAll(pattern)){
+   const start=match.index+match[0].length-match[1].length;
+   let label=match[1].replace(/[.,!?;:]+$/,'');
+   while(label.endsWith(')')&&(label.match(/\)/g)||[]).length>(label.match(/\(/g)||[]).length)label=label.slice(0,-1);
+   while(label.endsWith(']')&&(label.match(/\]/g)||[]).length>(label.match(/\[/g)||[]).length)label=label.slice(0,-1);
+   label=label.replace(/[.,!?;:]+$/,'');
+   try{
+    const url=new URL(/^www\./i.test(label)?'https://'+label:label);
+    if(!['http:','https:'].includes(url.protocol)||!url.hostname||url.username||url.password)continue;
+    html+=esc(body.slice(offset,start))+'<a class="apex-connect-web-link" href="'+esc(url.href)+'" data-connect-web-link="'+esc(url.href)+'" rel="noopener noreferrer">'+esc(label)+'</a>';
+    offset=start+label.length;
+   }catch{}
+  }
+  return html+esc(body.slice(offset));
+ }
  const clamp=s=>String(s||'').slice(0,2000);
  const t=time=>{try{return new Date(time).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}catch{return '';}};
  const shell=document.createElement('div');shell.className='apex-connect-shell';
@@ -87,7 +106,7 @@
  }
  function renderMessages(){
   const host=$('apexConnectMessages'),stick=host.scrollTop+host.clientHeight>=host.scrollHeight-90;
-  host.innerHTML=thread.length?thread.map(m=>'<article class="apex-connect-message'+(m.sender_id===me?' from-me can-delete':(isAdmin?' can-delete':''))+'" data-message-id="'+esc(m.id)+'"><div class="apex-connect-message-by">'+esc(m.sender_id===me?'You':display(m.sender_id))+' · '+esc(t(m.created_at))+'</div><div class="apex-connect-message-text">'+esc(m.body)+'</div>'+
+  host.innerHTML=thread.length?thread.map(m=>'<article class="apex-connect-message'+(m.sender_id===me?' from-me can-delete':(isAdmin?' can-delete':''))+'" data-message-id="'+esc(m.id)+'"><div class="apex-connect-message-by">'+esc(m.sender_id===me?'You':display(m.sender_id))+' · '+esc(t(m.created_at))+'</div><div class="apex-connect-message-text">'+messageLinks(m.body)+'</div>'+
    (m.asset_id?'<button type="button" class="apex-connect-asset-link" data-connect-asset="'+esc(m.asset_id)+'">▣ Asset '+esc(m.asset_id)+'</button>':'')+
    ((m.sender_id===me||isAdmin)?'<button type="button" class="apex-connect-message-actions" data-message-actions="'+esc(m.id)+'" aria-expanded="false" title="Message options">⋯</button><button type="button" class="apex-connect-message-delete" data-delete-message="'+esc(m.id)+'" hidden>Delete message</button>':'')+'</article>').join(''):
    '<div class="apex-connect-empty">No messages yet. Send the first message to your team.</div>';
@@ -102,7 +121,7 @@
   });
   // Tapping the message bubble itself opens the same delete option.
   host.querySelectorAll('.apex-connect-message.can-delete').forEach(b=>b.onclick=e=>{
-   if(e.target.closest?.('button'))return;
+   if(e.target.closest?.('button,a'))return;
    b.querySelector('[data-message-actions]')?.click();
   });
   host.querySelectorAll('[data-delete-message]').forEach(b=>b.onclick=async()=>{
@@ -121,6 +140,10 @@
     poll(true);
    }catch{$('apexConnectStatus').textContent='Message deletion failed. Check your connection.';}
    finally{b.disabled=false;modBusy=false;}
+  });
+  host.querySelectorAll('[data-connect-web-link]').forEach(link=>link.onclick=async e=>{
+   e.preventDefault();e.stopPropagation();
+   try{const result=await api.connectOpenWebLink(link.dataset.connectWebLink);if(!result?.ok)$('apexConnectStatus').textContent=result?.error||'Unable to open website.';}catch{$('apexConnectStatus').textContent='Unable to open website.';}
   });
   host.querySelectorAll('[data-connect-asset]').forEach(b=>b.onclick=()=>{const id=b.dataset.connectAsset;
    const ok=root.ApexWorkspaceTabs?.openNew?.('asset',id);
