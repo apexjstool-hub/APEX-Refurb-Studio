@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('apexInventory',Object.freeze({
  updateInstall:()=>ipcRenderer.invoke('inventory:updateInstall'),
  openLabelStudioRollback:()=>ipcRenderer.invoke('inventory:openLabelStudioRollback'),
  onUpdateState:callback=>{if(typeof callback!=='function')return;ipcRenderer.on('apex:update-state',(_evt,state)=>callback(state));},
+ connectOpenWebLink:url=>ipcRenderer.invoke('inventory:connectOpenWebLink',url),
  connectList:()=>ipcRenderer.invoke('inventory:connectList'),
  connectHistory:recipient=>ipcRenderer.invoke('inventory:connectHistory',recipient),
  connectSend:input=>ipcRenderer.invoke('inventory:connectSend',input),
