@@ -1,7 +1,7 @@
 'use strict';
 /* APEX Refurb Management — renderer, sharing the authenticated IPC bridge from the inventory desktop app. */
 (function(){
-const stages=['Received','Inspected','Awaiting Parts','Ready for Repair','Repair In Progress','Quality Control','Completed','On Hold'];
+const stages=['Received','Inspected','Awaiting Parts','Awaiting Respray','Ready for Repair','Repair In Progress','Quality Control','Completed','On Hold'];
 const checks=['Visual inspection','Required parts fitted','Hardware retest','Final clean & sign-off'];
 const pages={refurbJobs:'Refurb Jobs',parts:'Parts Required',partsOrdered:'Parts Ordered',orders:'Purchase Orders',deliveries:'Deliveries',qc:'Quality Control',completed:'Completed',activity:'Activity History'};
 Object.assign(PAGE_NAMES,pages);for(const [key,name] of Object.entries(pages))PAGE_SUBS[key]=name;
