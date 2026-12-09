@@ -21,7 +21,7 @@
   else if(job.status==='On Hold'){key='hold';next='Resolve hold';}
   else if(needsOrdering){key='order';next='Order '+needsOrdering+' replacement unit(s)';}
   else if(awaitingDelivery){key='delivery';next='Receive '+awaitingDelivery+' replacement unit(s)';}
-  else if(sprayOutstanding){key='respray';next=sprayAwaiting?'Awaiting respray return':sprayReady?'Complete respray work':'Arrange respray';}
+  else if(sprayOutstanding||job.status==='Awaiting Respray'){key='respray';next=sprayAwaiting?'Awaiting respray return':sprayReady?'Complete respray work':'Arrange respray';}
   else if(replacementToFit){key='fit';next='Fit '+replacementToFit+' replacement unit(s)';}
   if(['order','delivery'].includes(key)&&sprayOutstanding)next+='; respray outstanding';
   const stages={order:'Needs ordering',delivery:'Parts ordered',respray:'Awaiting Respray',fit:sum(replacements,'fitted')?'Repair in progress':'Ready to fit',qc:'Awaiting QC',completed:'Completed',hold:'On Hold'};
@@ -49,7 +49,7 @@
   }
   for(const row of result.values())if(!row.resprayStatus){
    const sprays=row.parts.filter(p=>isSpray(p.name));
-   row.resprayStatus=!sprays.length?'Not Required':sprays.every(p=>p.fitted>=p.required)?'Respray Complete':sprays.some(p=>p.received>0)?'Respray Returned':'Awaiting Respray';
+   row.resprayStatus=!sprays.length?(row.recordedStage==='Awaiting Respray'?'Awaiting Respray':'Not Required'):sprays.every(p=>p.fitted>=p.required)?'Respray Complete':sprays.some(p=>p.received>0)?'Respray Returned':'Awaiting Respray';
   }
   return result;
  }
