@@ -2,7 +2,7 @@
 /* APEX refurbishment workflow. Admin-only writes; device intake can create requirements but cannot place orders. */
 const requirements=require('./part-requirements');
 const {isCosmetic,isSmartKey,isReplacement}=require('./repair-work-type');
-const STATUSES=['Received','Inspected','Awaiting Parts','Ready for Repair','Repair In Progress','Quality Control','Completed','On Hold'];
+const STATUSES=['Received','Inspected','Awaiting Parts','Awaiting Respray','Ready for Repair','Repair In Progress','Quality Control','Completed','On Hold'];
 const PART_STATUSES=['Needed','Ordered','Partially Received','Received','Fitted'];
 const QC=['Visual inspection','Required parts fitted','Hardware retest','Final clean & sign-off'];
 const clip=(v,n=200)=>String(v??'').trim().slice(0,n);
