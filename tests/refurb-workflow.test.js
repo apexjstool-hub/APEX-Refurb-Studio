@@ -84,3 +84,5 @@ test('Undo Fitted control is present for both Device Details repair layouts',()=
  assert.match(ui,/type:'undoFittedPart'/);
  assert.match(ui,/expectedFitted,expectedReceived/);
 });
+
+test('manual Awaiting Respray job stage saves and appears in workflow without creating parts or dispatch',()=>{const asset={id:'88464',pallet:'IR-552'};const r=W.apply(W.init(),[asset],{type:'job',assetId:asset.id,status:'Awaiting Respray',technician:'Tech',priority:'Normal',notes:'Respray needed'});assert.equal(r.ok,true);const j=r.workflow.jobs[asset.id];assert.equal(j.status,'Awaiting Respray');assert.equal(j.parts.length,0);assert.equal(j.notes,'Respray needed');assert.equal(asset.pallet,'IR-552');const V=require('../src/inventory-workflow');assert.equal(V.summarize(j).stage,'Awaiting Respray');assert.equal(V.index(r.workflow).get(asset.id).resprayStatus,'Awaiting Respray');assert.equal(W.apply(r.workflow,[asset],{type:'job',assetId:asset.id,status:'Invalid'}).ok,false);});
