@@ -775,6 +775,11 @@ app.whenReady().then(()=>{
  ipcMain.handle('inventory:printAssetBatch',secured(async input=>{
   if(!Array.isArray(input?.ids)||!input.ids.length||input.ids.length>300||!['print','pdf'].includes(input.mode))return {ok:false,error:'Select between 1 and 300 devices for labels.'};
   const data=await inventoryCall('GET','/v1/items',null,()=>localList());if(!data.ok)return data;
+  if(input.palletNames!==undefined){
+   const checked=require('./pallet-asset-labels').verify(data.items,input.palletNames,input.ids);
+   if(!checked.ok)return checked;
+   return require('./label-output').outputLabel({records:checked.records,type:'assetDevice',size:'2x1',dpi:Number(input.dpi)||203,assetOptions:input.assetOptions},win,input.mode);
+  }
   const byId=new Map(data.items.filter(a=>!a.deletedAt).map(a=>[a.id,a])),ids=[...new Set(input.ids)],records=ids.map(id=>byId.get(id));
   if(records.some(a=>!a))return {ok:false,error:'A selected device no longer exists. Refresh inventory and select it again.'};
   return require('./label-output').outputLabel({records,type:input.type,size:'2x1',dpi:Number(input.dpi)||203},win,input.mode);
