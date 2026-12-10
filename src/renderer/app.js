@@ -145,10 +145,24 @@ function renameDeviceLocation(name){
    // Existing backend transfer removes only the old device-location name.
    // This is a two-step operation; never delete the new location to recover
    // from an ambiguous response or a concurrent inventory change.
-   const moved=await api.deleteLocation(name,next);
+   let moved;
+   if(syncMode==='cloud'){
+    // Cloud delete only accepts an empty location. Use the existing
+    // guarded asset-location batch API, preserving pallet membership.
+    const affected=items.filter(a=>!a.deletedAt&&same(a.location,name));
+    const groupId='rename-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
+    for(let i=0;i<affected.length;i+=300){
+     const batch=affected.slice(i,i+300);
+     const result=await api.bulkSetAssetLocation({ids:batch.map(a=>a.id),location:next,groupId,expectedAssignments:batch.map(a=>({id:a.id,location:a.location,pallet:a.pallet,updatedAt:a.updatedAt}))});
+     if(!result.ok)throw Error(result.error||'Asset locations were not fully updated.');
+    }
+    moved=await api.deleteLocation(name,'');
+   }else{
+    moved=await api.deleteLocation(name,next);
+   }
    if(!moved?.ok){error.textContent='New location created, but rename was not confirmed. Refresh Locations and inspect both names before retrying. '+(moved?.error||'');await refresh();return;}
    closeModal();await refresh();notify('Location renamed to '+next);
-  }catch(e){error.textContent=created?'Rename was not confirmed. Refresh and inspect both names before retrying.':'Could not confirm the new location. Refresh before retrying.';await refresh();}
+  }catch(e){error.textContent=created?'Rename was not confirmed. Refresh and inspect both names before retrying. '+(e.message||''):'Could not confirm the new location. Refresh before retrying.';await refresh();}
   finally{submit.disabled=false;cancel.disabled=false;}
  };
 }
