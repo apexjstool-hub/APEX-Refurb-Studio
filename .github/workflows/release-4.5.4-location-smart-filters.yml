@@ -125,10 +125,20 @@ jobs:
           if (!(Test-Path 'dist/latest.yml')) { throw 'latest.yml missing' }
           node scripts/verify-release-files.js
           if ($LASTEXITCODE -ne 0) { throw 'Update metadata mismatch: no release' }
+      - name: Retain verified installer and update metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: APEX-4.5.4-verified-windows-update
+          path: |
+            dist/APEX-Refurb-Studio-Setup-4.5.4.exe
+            dist/APEX-Refurb-Studio-Setup-4.5.4.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 14
       - name: Publish verified stable GitHub update
         if: github.ref == 'refs/heads/release/4.5.4-location-smart-filters'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.APEX_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           $files = @('dist/APEX-Refurb-Studio-Setup-4.5.4.exe','dist/latest.yml')
           if (Test-Path 'dist/APEX-Refurb-Studio-Setup-4.5.4.exe.blockmap') { $files += 'dist/APEX-Refurb-Studio-Setup-4.5.4.exe.blockmap' }
@@ -136,5 +146,14 @@ jobs:
           if ($LASTEXITCODE -eq 0) { throw 'Refusing to replace existing release' }
           $latest = gh release view --repo ${{ github.repository }} --json tagName --jq '.tagName'
           if ($LASTEXITCODE -ne 0 -or $latest -ne 'v4.5.3') { throw 'Latest stable changed; review before publishing' }
-          gh release create v4.5.4 @files --repo ${{ github.repository }} --target $env:GITHUB_SHA --latest --title 'APEX Management Studio 4.5.4 - Location Management & Smart Filters' --notes 'Adds device location renaming in the Locations tab, plus grouped multi-select parts, respray, QA and repair filters. Existing pallet assignments and updater identity retained. Cloud location renames use guarded batch transfers; interrupted operations may require review. Rollback installer: https://github.com/apexjstool-hub/APEX-Refurb-Studio/releases/tag/v4.5.3'
-          if ($LASTEXITCODE -ne 0) { throw 'GitHub publication failed' }
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            gh release create v4.5.4 @files --repo ${{ github.repository }} --target $env:GITHUB_SHA --latest --title 'APEX Management Studio 4.5.4 - Location Management & Smart Filters' --notes 'Adds device location renaming in the Locations tab, plus grouped multi-select parts, respray, QA and repair filters. Existing pallet assignments and updater identity retained. Cloud location renames use guarded batch transfers; interrupted operations may require review. Rollback installer: https://github.com/apexjstool-hub/APEX-Refurb-Studio/releases/tag/v4.5.3'
+            if ($LASTEXITCODE -eq 0) { break }
+            gh release view v4.5.4 --repo ${{ github.repository }} --json tagName 2>$null
+            if ($LASTEXITCODE -eq 0) { throw 'Release exists after an interrupted upload; inspect it before proceeding' }
+            if ($attempt -eq 3) { throw 'GitHub refused publication. Verified files are retained in Actions artifacts. Check repository release permissions or configure APEX_RELEASE_TOKEN with Contents write access.' }
+            Start-Sleep -Seconds (5 * $attempt)
+          }
+          $published = gh release view v4.5.4 --repo ${{ github.repository }} --json isDraft,isPrerelease,assets | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $published.isDraft -or $published.isPrerelease) { throw 'Stable publication not confirmed' }
+          foreach ($file in $files) { if ($published.assets.name -notcontains (Split-Path $file -Leaf)) { throw "Published asset missing: $file" } }
