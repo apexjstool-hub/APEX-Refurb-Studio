@@ -111,15 +111,46 @@ function summarizeLocations(){
  for(const item of items){const location=item.location||'Unassigned';if(location.trim().toLowerCase()==='unassigned')continue;if(!map.has(location))map.set(location,[]);map.get(location).push(item);}
  return [...map].sort(([a],[b])=>a.localeCompare(b)).map(([location,assets])=>({location,assets}));
 }
+const reservedDeviceLocation=name=>['unassigned','completed qa','microdream'].includes(String(name||'').trim().toLowerCase());
 function renderSupplementalPages(){
  const locs=summarizeLocations();
  $('locationCards').innerHTML=`<div class="loc-metric"><span>Active locations</span><strong>${locs.length}</strong><small>Locations with recorded assets</small></div><div class="loc-metric"><span>Assets tracked</span><strong>${items.length}</strong><small>Current inventory</small></div><div class="loc-metric"><span>Processed</span><strong>${items.filter(a=>a.status==='Processed').length}</strong><small>Finished devices</small></div>`;
- $('locationsTable').innerHTML=locs.length?`<table class="asset-table locations-table"><thead><tr><th>Location</th><th>Assets</th><th>Processed</th><th></th></tr></thead><tbody>${locs.map(l=>`<tr><td><b>${html(l.location)}</b></td><td>${l.assets.length}</td><td>${l.assets.filter(a=>a.status==='Processed').length}</td><td class="v344-location-actions"><button class="text-button" data-jump-location="${html(l.location)}">View assets →</button>${l.location.toLowerCase()==='unassigned'?'':`<button class="v344-delete-location" type="button" data-delete-location="${html(l.location)}" aria-label="Delete location ${html(l.location)}" title="Delete location">Delete</button>`}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No inventory locations yet.</div>';
+ $('locationsTable').innerHTML=locs.length?`<table class="asset-table locations-table"><thead><tr><th>Location</th><th>Assets</th><th>Processed</th><th></th></tr></thead><tbody>${locs.map(l=>`<tr><td><b>${html(l.location)}</b></td><td>${l.assets.length}</td><td>${l.assets.filter(a=>a.status==='Processed').length}</td><td class="v344-location-actions"><button class="text-button" data-jump-location="${html(l.location)}">View assets →</button>${reservedDeviceLocation(l.location)?'':`<button class="text-button" type="button" data-rename-device-location="${html(l.location)}" aria-label="Rename location ${html(l.location)}">Rename</button>`}${l.location.toLowerCase()==='unassigned'?'':`<button class="v344-delete-location" type="button" data-delete-location="${html(l.location)}" aria-label="Delete location ${html(l.location)}" title="Delete location">Delete</button>`}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No inventory locations yet.</div>';
  document.querySelectorAll('[data-jump-location]').forEach(b=>b.onclick=()=>window.ApexContainerInventory?.open('location',b.dataset.jumpLocation));
+ document.querySelectorAll('[data-rename-device-location]').forEach(b=>b.onclick=()=>renameDeviceLocation(b.dataset.renameDeviceLocation));
  document.querySelectorAll('[data-delete-location]').forEach(b=>b.onclick=()=>confirmDeleteLocation(b.dataset.deleteLocation));
  $('reportTotal').textContent=items.length;$('reportProcessed').textContent=items.filter(a=>a.status==='Processed').length;$('reportAwaiting').textContent=items.filter(a=>a.status==='Awaiting Processing').length;
  $('reportLocationSummary').innerHTML=locs.length?locs.map(l=>`<div class="report-location"><span>${html(l.location)}</span><strong>${l.assets.length} assets</strong></div>`).join(''):'<p class="section-note">No locations yet.</p>';
  $('settingsConnectionText').textContent=syncMode==='cloud'?'Shared cloud inventory · Supabase':syncMode==='shared'?'Connected to shared inventory hub · refreshed every four seconds':'Local workspace · this computer only';
+}
+function renameDeviceLocation(name){
+ if(reservedDeviceLocation(name))return;
+ const same=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
+ const count=items.filter(a=>!a.deletedAt&&same(a.location,name)).length;
+ showModal('Rename location','INVENTORY / LOCATIONS',`<form id="renameDeviceLocationForm" class="modal-body management-create-form"><p>Rename the device location <strong>${html(name)}</strong>. ${count} assigned asset(s) will retain their original asset and pallet IDs.</p><label class="field">New location name<input name="name" maxlength="90" required autocomplete="off" value="${html(name)}"></label><div class="form-error" id="renameDeviceLocationError" role="alert"></div><div class="modal-actions"><button type="button" class="secondary" id="renameDeviceLocationCancel">Cancel</button><button class="primary" type="submit">Save name</button></div></form>`);
+ const form=$('renameDeviceLocationForm'),error=$('renameDeviceLocationError'),submit=form.querySelector('[type=submit]'),cancel=$('renameDeviceLocationCancel');
+ cancel.onclick=closeModal;form.elements.name.select();
+ form.onsubmit=async e=>{
+  e.preventDefault();if(submit.disabled)return;
+  const next=form.elements.name.value.trim().replace(/\s+/g,' ');
+  if(!next||/[<>\r\n]/.test(next)||next.length>90||reservedDeviceLocation(next)){error.textContent='Enter a valid, non-reserved location name.';return;}
+  if(same(next,name)){error.textContent='Enter a different location name. Case-only renames are not supported.';return;}
+  if(summarizeLocations().some(l=>same(l.location,next))){error.textContent='This location already exists. Choose a unique name.';return;}
+  submit.disabled=true;cancel.disabled=true;error.textContent='';
+  let created=false;
+  try{
+   const added=await api.addLocation(next);
+   if(!added?.ok){error.textContent=added?.error||'Could not create the new name. Refresh to confirm before retrying.';return;}
+   created=true;
+   // Existing backend transfer removes only the old device-location name.
+   // This is a two-step operation; never delete the new location to recover
+   // from an ambiguous response or a concurrent inventory change.
+   const moved=await api.deleteLocation(name,next);
+   if(!moved?.ok){error.textContent='New location created, but rename was not confirmed. Refresh Locations and inspect both names before retrying. '+(moved?.error||'');await refresh();return;}
+   closeModal();await refresh();notify('Location renamed to '+next);
+  }catch(e){error.textContent=created?'Rename was not confirmed. Refresh and inspect both names before retrying.':'Could not confirm the new location. Refresh before retrying.';await refresh();}
+  finally{submit.disabled=false;cancel.disabled=false;}
+ };
 }
 function confirmDeleteLocation(name){
  const affected=items.filter(a=>(a.location||'Unassigned').toLowerCase()===name.toLowerCase());
