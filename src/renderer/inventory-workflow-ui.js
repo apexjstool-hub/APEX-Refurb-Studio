@@ -16,6 +16,16 @@
 
  toolbar.insertAdjacentHTML('beforeend','<select id="palletFilter" aria-label="Filter by pallet"><option value="">All pallets</option></select><select id="repairFilter" aria-label="Filter by repair progress"><option value="">All repair stages</option><option value="order">Needs ordering</option><option value="respray">Needs respray</option><option value="delivery">Parts ordered / awaiting delivery</option><option value="fit">Ready to fit / fitting</option><option value="qc">Awaiting QC</option><option value="hold">On hold</option><option value="completed">Completed</option><option value="none">No refurb job</option></select>');
  for(const id of ['palletFilter','repairFilter'])$(id).onchange=()=>{inventoryPageIndex=0;render();};
+ const statusGroups=[
+ {id:'partsStatusFilter',title:'Parts status',options:[['Parts Needed','Needs ordering'],['Parts Ordered','Parts ordered'],['Ready to Fit','Ready to fit'],['Partially Fitted','Partially fitted'],['Parts Fitted','Parts fitted'],['Not Required','Not required']]},
+ {id:'resprayStatusFilter',title:'Respray status',options:[['Awaiting Respray','Awaiting / needs respray'],['Sent for Respray','Respray sent'],['Respray Returned','Respray returned'],['Respray Complete','Respray complete'],['Not Required','Not required']]},
+ {id:'qaStatusFilter',title:'Quality assurance',options:[['qc','Awaiting QC'],['completed','QA / job complete']]},
+ {id:'repairProgressFilter',title:'Repair progress',options:[['order','Needs ordering'],['delivery','Awaiting delivery'],['fit','Ready to fit / fitting'],['respray','Awaiting respray'],['respray-sent','Respray sent'],['respray-returned','Respray returned'],['qc','Awaiting QC'],['hold','On hold'],['completed','Completed'],['none','No refurb job']]}
+ ];
+ for(const group of statusGroups){const input=document.createElement('input');input.type='hidden';input.id=group.id;toolbar.appendChild(input);input.addEventListener('change',()=>{inventoryPageIndex=0;render();});}
+ const selectedStatuses=id=>($(id)?.value||'').split('|').filter(Boolean);
+ const matchesGroups=s=>{const values={partsStatusFilter:s.partsStatus||(s.key==='none'?'Not Required':''),resprayStatusFilter:s.resprayStatus==='Respray Completed'?'Respray Complete':s.resprayStatus||(s.key==='none'?'Not Required':''),qaStatusFilter:s.key,repairProgressFilter:s.key};return statusGroups.every(g=>{const selected=selectedStatuses(g.id);return !selected.length||selected.includes(values[g.id]);});};
+ window.ApexStatusFilterGroups=statusGroups;
  function decorate(){
   const picker=$('palletFilter'),previous=picker.value,names=[...new Set([...managedPallets.map(p=>p.name),...items.map(a=>a.pallet).filter(Boolean)])].sort();picker.innerHTML='<option value="">All pallets</option>'+names.map(n=>`<option value="${html(n)}">${html(n)}</option>`).join('');picker.value=names.includes(previous)?previous:'';
   const table=$('inventoryTable').querySelector('table');if(!table||table.dataset.tracker)return;table.dataset.tracker='1';current();
@@ -53,7 +63,7 @@
   if(deviceHeading&&nameHeading){deviceHeading.textContent='Device / asset';nameHeading.remove();}
  }
 
- window.ApexInventoryTracker={decorate,matches:a=>{if($('palletFilter').value&&String(a.pallet||'').trim().toUpperCase()!==$('palletFilter').value.trim().toUpperCase())return false;const filter=$('repairFilter').value;if(!filter)return true;const s=info(a.id);if(['order','delivery','fit','respray'].includes(filter)){if(['completed','hold'].includes(s.key))return false;return (filter==='order'?(s.needsOrdering||Number(s.key==='order')):filter==='delivery'?(s.manualBoard==='needed'?0:s.awaitingDelivery):filter==='respray'?Number(s.sprayOutstanding):s.replacementToFit)>0;}return s.key===filter;}};
+ window.ApexInventoryTracker={decorate,matches:a=>{if($('palletFilter').value&&String(a.pallet||'').trim().toUpperCase()!==$('palletFilter').value.trim().toUpperCase())return false;const s=info(a.id);if(!matchesGroups(s))return false;const filter=$('repairFilter').value;if(!filter)return true;if(['order','delivery','fit','respray'].includes(filter)){if(['completed','hold'].includes(s.key))return false;return (filter==='order'?(s.needsOrdering||Number(s.key==='order')):filter==='delivery'?(s.manualBoard==='needed'?0:s.awaitingDelivery):filter==='respray'?Number(s.sprayOutstanding):s.replacementToFit)>0;}return s.key===filter;}};
  window.addEventListener('apex:workflow-updated',()=>{if(currentPage==='inventory')render();});
  const pals=()=>managedPallets;
  function renderPallets(){const list=pals(),counts=new Map();for(const a of items){if(a.deletedAt)continue;const key=String(a.pallet||'').toUpperCase();counts.set(key,(counts.get(key)||0)+1);}
