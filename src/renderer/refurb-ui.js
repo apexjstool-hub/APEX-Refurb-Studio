@@ -128,7 +128,7 @@ function draw(){
    byAsset.get(part.assetId).push(part);
  }
  const allPartGroups = [...byAsset.entries()].filter(([,list])=>list.some(p=>p.fitted<p.qty)).sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}));
- const partGroups=allPartGroups.map(([id,list])=>[id,ops.jobs[id]?.partsBoard==='ordered'?[]:list]).filter(([,list])=>list.length);
+ const partGroups=allPartGroups.map(([id,list])=>[id,ops.jobs[id]?.partsBoard==='ordered'?[]:ops.jobs[id]?.partsBoard==='needed'||list.some(p=>p.toOrder>0)||!list.some(p=>p.onOrder>0||p.received>0)?list:[]]).filter(([,list])=>list.length);
  const orderedGroups=allPartGroups.map(([id,list])=>[id,ops.jobs[id]?.partsBoard==='needed'?[]:ops.jobs[id]?.partsBoard==='ordered'?list:list.filter(p=>p.fitted<p.qty&&(p.onOrder>0||p.received>p.fitted))]).filter(([,list])=>list.length);
  const visibleAssets=new Set(partGroups.map(([id])=>id));
  const expandedVisible=new Set(allPartGroups.map(([id])=>id));
