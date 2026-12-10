@@ -81,6 +81,7 @@
    const field=document.createElement('fieldset');field.style.cssText='min-width:0;margin:0;padding:8px;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 22%,transparent);border-radius:6px';
    const legend=document.createElement('legend');legend.textContent=group.title;legend.style.fontWeight='600';field.appendChild(legend);
    for(const [value,label] of group.options){const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px';const box=document.createElement('input');box.type='checkbox';box.dataset.statusGroup=group.id;box.value=value;box.style.cssText='width:14px;height:14px;flex:0 0 14px';box.onchange=()=>{const input=$(group.id);input.value=[...field.querySelectorAll('input:checked')].map(c=>c.value).join('|');input.dispatchEvent(new Event('change',{bubbles:true}));};row.append(box,document.createTextNode(label));field.appendChild(row);}
+   const stateInput=$(group.id);if(stateInput)field.appendChild(stateInput);
    statusPanel.appendChild(field);
   }
   menu.querySelector('.inventory-filter-fields').appendChild(statusPanel);
