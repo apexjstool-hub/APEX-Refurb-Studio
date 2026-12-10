@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('apexInventory',Object.freeze({
  listMicrodreamPrinters:()=>ipcRenderer.invoke('inventory:listMicrodreamPrinters'),
  printAssignment:input=>ipcRenderer.invoke('inventory:printAssignment',input),
  labelStudioSettings:input=>ipcRenderer.invoke('inventory:labelStudioSettings',input),
+ autoFormattingSettings:input=>ipcRenderer.invoke('inventory:autoFormattingSettings',input),
  saveLabelPdf:input=>labelOutput('inventory:saveLabelPdf',input),
  printAssetLabel:input=>labelOutput('inventory:printAssetLabel',input),
  recoverLabelOutput:()=>ipcRenderer.invoke('inventory:recoverLabelOutput'),
