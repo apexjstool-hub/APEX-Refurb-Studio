@@ -76,6 +76,14 @@
   for(const [id,label] of [['locationFilter','Location'],['gradeFilter','Grade'],['statusFilter','Status'],['palletFilter','Pallet'],['repairFilter','Repair stage'],['apexInventoryDensity','Row spacing']]){
    const control=$(id);if(!control)continue;const field=document.createElement('label');field.className='field';field.htmlFor=id;const text=document.createElement('span');text.textContent=label;field.append(text,control);menu.querySelector('.inventory-filter-fields').appendChild(field);
   }
+  const statusPanel=document.createElement('div');statusPanel.style.cssText='grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';statusPanel.setAttribute('aria-label','Refurbishment status filters');
+  for(const group of window.ApexStatusFilterGroups||[]){
+   const field=document.createElement('fieldset');field.style.cssText='min-width:0;margin:0;padding:8px;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 22%,transparent);border-radius:6px';
+   const legend=document.createElement('legend');legend.textContent=group.title;legend.style.fontWeight='600';field.appendChild(legend);
+   for(const [value,label] of group.options){const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px';const box=document.createElement('input');box.type='checkbox';box.dataset.statusGroup=group.id;box.value=value;box.style.cssText='width:14px;height:14px;flex:0 0 14px';box.onchange=()=>{const input=$(group.id);input.value=[...field.querySelectorAll('input:checked')].map(c=>c.value).join('|');input.dispatchEvent(new Event('change',{bubbles:true}));};row.append(box,document.createTextNode(label));field.appendChild(row);}
+   statusPanel.appendChild(field);
+  }
+  menu.querySelector('.inventory-filter-fields').appendChild(statusPanel);
   const reset=$('apexInventoryReset');if(reset)menu.querySelector('.inventory-filter-footer').appendChild(reset);
   const done=document.createElement('button');done.type='button';done.className='primary';done.textContent='Done';done.onclick=closeMenus;menu.querySelector('.inventory-filter-footer').appendChild(done);
   head?.remove();results?.remove();
@@ -104,12 +112,13 @@
   quick.innerHTML=opts.map(([value,label,n])=>'<button type="button" class="inventory-quick-chip'+(current===value?' is-active':'')+'" data-quick-repair="'+html(value)+'" aria-pressed="'+String(current===value)+'"><span>'+html(label)+'</span><b>'+n+'</b></button>').join('');
   const filterLabels=[['inventorySearch','Search'],['locationFilter','Location'],['gradeFilter','Grade'],['statusFilter','Asset status'],['palletFilter','Pallet'],['repairFilter','Repair']];
   const entries=filterLabels.flatMap(([id,label])=>{const el=$(id);if(!el)return [];const value=String(el.value||'');if(!value||(id==='statusFilter'&&value==='All statuses'))return [];const shown=id==='inventorySearch'?value:(el.selectedOptions?.[0]?.textContent?.trim()||value);return [{id,label,value:shown}];});
+  for(const group of window.ApexStatusFilterGroups||[]){const selected=($(group.id)?.value||'').split('|').filter(Boolean);for(const box of document.querySelectorAll('input[data-status-group="'+group.id+'"]'))box.checked=selected.includes(box.value);if(selected.length)entries.push({id:group.id,label:group.title,value:group.options.filter(([value])=>selected.includes(value)).map(([,label])=>label).join(', ')});}
   active.hidden=!entries.length;
   active.innerHTML=entries.map(e=>'<button type="button" class="inventory-active-chip" data-clear-filter="'+html(e.id)+'" aria-label="Clear '+html(e.label)+' filter"><span>'+html(e.label)+': '+html(e.value.slice(0,42))+'</span><span aria-hidden="true">×</span></button>').join('');
  }
  function filterBadge(){
   const button=$('inventoryFiltersButton');if(!button)return;
-  const active=['locationFilter','gradeFilter','statusFilter','palletFilter','repairFilter'].filter(id=>$(id)&&(id==='statusFilter'?$(id).value!=='All statuses':Boolean($(id).value))).length;
+  const active=['locationFilter','gradeFilter','statusFilter','palletFilter','repairFilter',...(window.ApexStatusFilterGroups||[]).map(g=>g.id)].filter(id=>$(id)&&(id==='statusFilter'?$(id).value!=='All statuses':Boolean($(id).value))).length;
   button.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4 2v-9Z"/></svg><span>Advanced filters'+(active?' ('+active+')':'')+'</span>';button.classList.toggle('has-active-filters',active>0);
  }
  function decorate(){
@@ -163,7 +172,7 @@
   const values=[...selected[kind]];if(!values.length)return;if(values.length>300){notify('Select up to 300 rows for one print job.');return;}
   window.ApexSelectionPreviews.labels(kind,type,values,scopes[kind].label);
  }
- for(const id of ['inventorySearch','locationFilter','gradeFilter','statusFilter','palletFilter','repairFilter'])document.addEventListener(id==='inventorySearch'?'input':'change',event=>{if(event.target?.id===id)updateQuickFilters();});
+ for(const id of ['inventorySearch','locationFilter','gradeFilter','statusFilter','palletFilter','repairFilter',...(window.ApexStatusFilterGroups||[]).map(g=>g.id)])document.addEventListener(id==='inventorySearch'?'input':'change',event=>{if(event.target?.id===id)updateQuickFilters();});
  window.addEventListener('apex:workflow-updated',updateQuickFilters);
  document.addEventListener('click',event=>{if(!event.target.closest('.inventory-menu-wrap,.inventory-filter-menu,#inventoryFiltersButton'))closeMenus();});
  document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenus();});
