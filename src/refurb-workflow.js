@@ -261,6 +261,39 @@ function apply(state,assets,cmd,by='Administrator'){
   if(o.status!=='Draft')throw Error('Only unapproved drafts can be removed. Approved orders form part of your purchasing history.');
   s.orders=s.orders.filter(x=>x!==o);for(const assetId of new Set(o.lines.map(l=>l.assetId)))history(s,'Draft removed',o.id,assetId,by);return {ok:true,workflow:s};
  }
+ if(type==='palletPartsOrder'){
+   if(cmd.confirmed!==true)throw Error('Review and confirm the parts already ordered.');
+   const plan=require('./bulk-refurb-plan').palletOrders(s,assets,cmd.palletNames);
+   if(cmd.expectedSignature!==plan.signature)throw Error('Pallet contents or part quantities changed. Reopen the preview.');
+   const selected=Array.isArray(cmd.selected)?cmd.selected:[];
+   const chosen=new Set(selected.map(l=>JSON.stringify([l.assetId,l.partId])));
+   const lines=plan.lines.filter(l=>chosen.has(JSON.stringify([l.assetId,l.partId])));
+   if(!lines.length||chosen.size!==selected.length||lines.length!==chosen.size)throw Error('Choose valid outstanding parts.');
+   const next=structuredClone(s),now=stamp(),ids=[...new Set(lines.map(l=>l.assetId))];
+   const previous=ids.map(id=>{const j=next.jobs[id];return {id,status:j.status,partsBoard:j.partsBoard??null,partsBoardAt:j.partsBoardAt??null};});
+   const order={id:'PO-PALLET-'+uid().slice(0,12).toUpperCase(),supplier:clip(cmd.supplier,120)||'Supplier not recorded',reference:clip(cmd.reference,90),notes:'Pallet parts already ordered by operator; no supplier order transmitted.',status:'Ordered',expectedAt:'',cost:0,currency:'GBP',tracking:'',createdAt:now,updatedAt:now,lines:lines.map(l=>({...l,received:0}))};
+   next.orders.unshift(order);
+   for(const l of lines){const j=next.jobs[l.assetId];if(['Received','Inspected','Ready for Repair'].includes(j.status))j.status='Awaiting Parts';j.updatedAt=now;history(next,'Part ordered',l.name+' × '+l.qty+' · '+order.id,l.assetId,by);}
+   for(const id of ids){delete next.jobs[id].partsBoard;delete next.jobs[id].partsBoardAt;}
+   const signature=(state,id)=>JSON.stringify([state.jobs[id].status,state.jobs[id].updatedAt,state.jobs[id].partsBoard??null,(state.jobs[id].parts||[]).map(p=>[p.id,p.name,p.qty,p.received,p.fitted]),state.orders.filter(o=>o.status!=='Draft'&&o.id!==order.id).flatMap(o=>(o.lines||[]).filter(l=>l.assetId===id).map(l=>[o.id,l.partId,l.qty,l.received])).sort()]);
+   order.palletBatch={names:cmd.palletNames.map(n=>clip(n,80)),by,previous,signatures:ids.map(id=>[id,signature(next,id)]),lineSignature:JSON.stringify(order.lines.map(l=>[l.assetId,l.partId,l.name,l.qty,l.received]))};
+   history(next,'Pallet parts ordered',order.id+' · '+lines.length+' lines','',by);
+   return {ok:true,workflow:next,order,affected:ids.length,partLines:lines.length};
+ }
+ if(type==='undoPalletPartsOrder'){
+   const order=s.orders.find(o=>o.id===cmd.orderId),batch=order?.palletBatch;
+   if(!batch||cmd.confirmed!==true)throw Error('Choose a pallet order and confirm the undo.');
+   if(order.updatedAt!==order.createdAt||order.lines.some(l=>l.received!==0)||JSON.stringify(order.lines.map(l=>[l.assetId,l.partId,l.name,l.qty,l.received]))!==batch.lineSignature)throw Error('Order has changed or received parts. Cannot safely undo.');
+   for(const [id,expected] of batch.signatures){
+    const a=assets.find(a=>a.id===id&&!a.deletedAt),j=s.jobs[id];
+    if(!a||String(a.location||'').trim().toLowerCase()==='completed qa'||!j)throw Error('Asset '+id+' is unavailable. Cannot safely undo.');
+    const actual=JSON.stringify([j.status,j.updatedAt,j.partsBoard??null,(j.parts||[]).map(p=>[p.id,p.name,p.qty,p.received,p.fitted]),s.orders.filter(o=>o.status!=='Draft'&&o.id!==order.id).flatMap(o=>(o.lines||[]).filter(l=>l.assetId===id).map(l=>[o.id,l.partId,l.qty,l.received])).sort()]);
+    if(actual!==expected)throw Error('Asset '+id+' changed after ordering. Cannot safely undo this batch.');
+   }
+   const next=structuredClone(s);next.orders=next.orders.filter(o=>o.id!==order.id);
+   for(const before of batch.previous){const j=next.jobs[before.id];j.status=before.status;for(const k of ['partsBoard','partsBoardAt']){if(before[k]===null)delete j[k];else j[k]=before[k];}j.updatedAt=stamp();history(next,'Pallet order undone',order.id+' · outstanding parts restored',before.id,by);}
+   history(next,'Pallet order undone',order.id,'',by);return {ok:true,workflow:next};
+ }
  if(type==='bulkPartsStage'){
   const plan=require('./bulk-refurb-plan').prepare(s,assets,cmd.assetIds,cmd.stage);
   if(plan.invalid.length)throw Error('Some selected laptops cannot be updated: '+plan.invalid[0].assetId+' — '+plan.invalid[0].reason);
