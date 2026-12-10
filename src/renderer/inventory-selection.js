@@ -6,7 +6,7 @@
  function names(kind){return kind==='inventory'?items.map(a=>a.id):kind==='location'?summarizeLocations().map(l=>l.location):managedPallets.map(p=>p.name);}
  function devices(kind){const values=new Set([...selected[kind]].map(value=>String(value).trim().toUpperCase())),has=value=>values.has(String(value||'').trim().toUpperCase());return kind==='inventory'?items.filter(a=>has(a.id)):kind==='pallet'?items.filter(a=>has(a.pallet)):items.filter(a=>!a.pallet&&has(a.location));}
  function ids(kind){return devices(kind).map(a=>a.id);}
- function closeMenus(){document.querySelectorAll('.inventory-action-menu,.inventory-filter-menu').forEach(m=>{if(m.matches(':popover-open'))m.hidePopover();m.hidden=true;});document.querySelectorAll('[data-selection-menu],#inventoryFiltersButton').forEach(b=>b.setAttribute('aria-expanded','false'));}
+ function closeMenus(){closeStatusDropdowns();document.querySelectorAll('.inventory-action-menu,.inventory-filter-menu').forEach(m=>{if(m.matches(':popover-open'))m.hidePopover();m.hidden=true;});document.querySelectorAll('[data-selection-menu],#inventoryFiltersButton').forEach(b=>b.setAttribute('aria-expanded','false'));}
  function update(kind){
   const host=$('selection-toolbar-'+kind);if(!host)return;
   const total=host.querySelector('.management-total');if(total)total.textContent=names(kind).length+' '+(names(kind).length===1?(kind==='pallet'?'pallet':'location'):scopes[kind].label);
@@ -65,6 +65,17 @@
   if(kind==='inventory')return;const query=$('selectionSearch-'+kind)?.value.trim().toLowerCase()||'',table=$(scopes[kind].table)?.querySelector('table');
   if(table)for(const row of table.tBodies[0].rows)row.hidden=!!query&&!row.textContent.toLowerCase().includes(query);update(kind);
  }
+ function closeStatusDropdowns(except=null){
+  document.querySelectorAll('.inventory-status-options').forEach(options=>{if(options===except)return;if(options.matches(':popover-open'))options.hidePopover();options.hidden=true;options.closest('.inventory-status-dropdown')?.querySelector('.inventory-status-trigger')?.setAttribute('aria-expanded','false');});
+ }
+ function placeStatusDropdown(trigger,options){
+  const r=trigger.getBoundingClientRect(),below=innerHeight-r.bottom-8,above=r.top-8;
+  const up=below<Math.min(options.scrollHeight,210)&&above>below;
+  options.style.width=Math.min(Math.max(r.width,190),innerWidth-16)+'px';
+  options.style.maxHeight=Math.max(60,Math.min(260,up?above:below))+'px';
+  options.style.left=Math.max(8,Math.min(r.left,innerWidth-options.offsetWidth-8))+'px';
+  options.style.top=(up?Math.max(8,r.top-options.offsetHeight-3):r.bottom+3)+'px';
+ }
  function setupFilters(){
   const bar=$('selection-toolbar-inventory');if(!bar||$('inventoryFiltersButton'))return;
   const head=$('inventoryPage').querySelector('.section-panel-head'),results=$('inventoryPage').querySelector('.apex-inventory-results');
@@ -76,15 +87,26 @@
   for(const [id,label] of [['locationFilter','Location'],['gradeFilter','Grade'],['statusFilter','Status'],['palletFilter','Pallet'],['repairFilter','Repair stage'],['apexInventoryDensity','Row spacing']]){
    const control=$(id);if(!control)continue;const field=document.createElement('label');field.className='field';field.htmlFor=id;const text=document.createElement('span');text.textContent=label;field.append(text,control);menu.querySelector('.inventory-filter-fields').appendChild(field);
   }
-  const statusPanel=document.createElement('div');statusPanel.style.cssText='grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';statusPanel.setAttribute('aria-label','Refurbishment status filters');
+  const fields=menu.querySelector('.inventory-filter-fields');
   for(const group of window.ApexStatusFilterGroups||[]){
-   const field=document.createElement('fieldset');field.style.cssText='min-width:0;margin:0;padding:8px;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 22%,transparent);border-radius:6px';
-   const legend=document.createElement('legend');legend.textContent=group.title;legend.style.fontWeight='600';field.appendChild(legend);
-   for(const [value,label] of group.options){const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px';const box=document.createElement('input');box.type='checkbox';box.dataset.statusGroup=group.id;box.value=value;box.style.cssText='width:14px;height:14px;flex:0 0 14px';box.onchange=()=>{const input=$(group.id);input.value=[...field.querySelectorAll('input:checked')].map(c=>c.value).join('|');input.dispatchEvent(new Event('change',{bubbles:true}));};row.append(box,document.createTextNode(label));field.appendChild(row);}
+   const field=document.createElement('div');field.className='field inventory-status-dropdown';
+   const title=document.createElement('span');title.id=group.id+'Title';title.textContent=group.title;
+   const trigger=document.createElement('button');trigger.type='button';trigger.className='inventory-status-trigger';trigger.id=group.id+'Trigger';trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls',group.id+'Options');trigger.setAttribute('aria-labelledby',title.id+' '+group.id+'Summary');
+   const summary=document.createElement('span');summary.id=group.id+'Summary';summary.textContent='All statuses';
+   const arrow=document.createElement('span');arrow.className='inventory-status-arrow';arrow.setAttribute('aria-hidden','true');trigger.append(summary,arrow);
+   const options=document.createElement('div');options.className='inventory-status-options';options.id=group.id+'Options';options.setAttribute('popover','manual');options.setAttribute('role','group');options.setAttribute('aria-labelledby',title.id);options.hidden=true;
+   const clear=document.createElement('button');clear.type='button';clear.className='inventory-status-clear';clear.textContent='All statuses / clear';clear.onclick=()=>{const input=$(group.id);input.value='';input.dispatchEvent(new Event('change',{bubbles:true}));};
+   options.appendChild(clear);
+   for(const [value,label] of group.options){
+    const row=document.createElement('label');row.className='inventory-status-option';
+    const box=document.createElement('input');box.type='checkbox';box.dataset.statusGroup=group.id;box.value=value;
+    box.onchange=()=>{const input=$(group.id);input.value=[...options.querySelectorAll('input:checked')].map(c=>c.value).join('|');input.dispatchEvent(new Event('change',{bubbles:true}));};
+    row.append(box,document.createTextNode(label));options.appendChild(row);
+   }
    const stateInput=$(group.id);if(stateInput)field.appendChild(stateInput);
-   statusPanel.appendChild(field);
+   field.append(title,trigger,options);fields.appendChild(field);
+   trigger.onclick=()=>{const open=options.hidden;closeStatusDropdowns();if(!open)return;options.hidden=false;options.showPopover();trigger.setAttribute('aria-expanded','true');placeStatusDropdown(trigger,options);};
   }
-  menu.querySelector('.inventory-filter-fields').appendChild(statusPanel);
   const reset=$('apexInventoryReset');if(reset)menu.querySelector('.inventory-filter-footer').appendChild(reset);
   const done=document.createElement('button');done.type='button';done.className='primary';done.textContent='Done';done.onclick=closeMenus;menu.querySelector('.inventory-filter-footer').appendChild(done);
   head?.remove();results?.remove();
@@ -113,7 +135,7 @@
   quick.innerHTML=opts.map(([value,label,n])=>'<button type="button" class="inventory-quick-chip'+(current===value?' is-active':'')+'" data-quick-repair="'+html(value)+'" aria-pressed="'+String(current===value)+'"><span>'+html(label)+'</span><b>'+n+'</b></button>').join('');
   const filterLabels=[['inventorySearch','Search'],['locationFilter','Location'],['gradeFilter','Grade'],['statusFilter','Asset status'],['palletFilter','Pallet'],['repairFilter','Repair']];
   const entries=filterLabels.flatMap(([id,label])=>{const el=$(id);if(!el)return [];const value=String(el.value||'');if(!value||(id==='statusFilter'&&value==='All statuses'))return [];const shown=id==='inventorySearch'?value:(el.selectedOptions?.[0]?.textContent?.trim()||value);return [{id,label,value:shown}];});
-  for(const group of window.ApexStatusFilterGroups||[]){const selected=($(group.id)?.value||'').split('|').filter(Boolean);for(const box of document.querySelectorAll('input[data-status-group="'+group.id+'"]'))box.checked=selected.includes(box.value);if(selected.length)entries.push({id:group.id,label:group.title,value:group.options.filter(([value])=>selected.includes(value)).map(([,label])=>label).join(', ')});}
+  for(const group of window.ApexStatusFilterGroups||[]){const selected=($(group.id)?.value||'').split('|').filter(Boolean);for(const box of document.querySelectorAll('input[data-status-group="'+group.id+'"]'))box.checked=selected.includes(box.value);const summary=$(group.id+'Summary');if(summary)summary.textContent=selected.length===1?(group.options.find(([value])=>value===selected[0])?.[1]||selected[0]):selected.length?selected.length+' selected':'All statuses';if(selected.length)entries.push({id:group.id,label:group.title,value:group.options.filter(([value])=>selected.includes(value)).map(([,label])=>label).join(', ')});}
   active.hidden=!entries.length;
   active.innerHTML=entries.map(e=>'<button type="button" class="inventory-active-chip" data-clear-filter="'+html(e.id)+'" aria-label="Clear '+html(e.label)+' filter"><span>'+html(e.label)+': '+html(e.value.slice(0,42))+'</span><span aria-hidden="true">×</span></button>').join('');
  }
@@ -175,9 +197,9 @@
  }
  for(const id of ['inventorySearch','locationFilter','gradeFilter','statusFilter','palletFilter','repairFilter',...(window.ApexStatusFilterGroups||[]).map(g=>g.id)])document.addEventListener(id==='inventorySearch'?'input':'change',event=>{if(event.target?.id===id)updateQuickFilters();});
  window.addEventListener('apex:workflow-updated',updateQuickFilters);
- document.addEventListener('click',event=>{if(!event.target.closest('.inventory-menu-wrap,.inventory-filter-menu,#inventoryFiltersButton'))closeMenus();});
- document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenus();});
- window.addEventListener('resize',()=>{Object.keys(scopes).forEach(placeMenu);placeFilters();});document.addEventListener('scroll',()=>Object.keys(scopes).forEach(placeMenu),true);
+ document.addEventListener('click',event=>{if(!event.target.closest('.inventory-status-dropdown'))closeStatusDropdowns();if(!event.target.closest('.inventory-menu-wrap,.inventory-filter-menu,#inventoryFiltersButton'))closeMenus();});
+ document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const open=document.querySelector('.inventory-status-options:popover-open');if(open){event.preventDefault();closeStatusDropdowns();open.closest('.inventory-status-dropdown')?.querySelector('.inventory-status-trigger')?.focus();}else closeMenus();});
+ window.addEventListener('resize',()=>{closeStatusDropdowns();Object.keys(scopes).forEach(placeMenu);placeFilters();});document.addEventListener('scroll',event=>{if(!event.target.closest?.('.inventory-status-options'))closeStatusDropdowns();Object.keys(scopes).forEach(placeMenu);},true);
  const previous=render;render=function(...args){const result=previous(...args);decorate();return result;};
  const previousPage=setPage;setPage=function(...args){closeMenus();return previousPage(...args);};
  window.ApexInventorySelection={decorate,selected,ids};decorate();
