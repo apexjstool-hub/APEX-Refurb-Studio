@@ -2,7 +2,7 @@
 (function(){
  const $=id=>document.getElementById(id), cleaner=window.ApexSmartDataCleaner;
  const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let busy=false;
+ let busy=false,autoLoaded=false,autoLoading=false;
  function open(){
   if(busy)return;
   const selected=window.ApexInventorySelection?.selected?.inventory||new Set();
@@ -58,10 +58,34 @@
  function install(){
   // Administrative maintenance action, not an everyday Inventory toolbar control.
   const button=$('apexSmartCleanSettingsButton');
-  if(button)button.onclick=open;
+  if(button){
+   button.onclick=open;button.textContent='Review existing records →';
+   const row=$('apexInventoryMaintenance'),intro=row?.firstElementChild;
+   if(intro&&!$('apexAutoFormatControls')){
+    intro.querySelector('h3').textContent='Automatic text formatting';
+    intro.querySelector('p').textContent='Clean device details automatically when adding or saving assets. Existing records are not changed in the background.';
+    const panel=document.createElement('div');panel.id='apexAutoFormatControls';panel.className='smart-auto-format-controls';
+    panel.innerHTML='<label><input type="checkbox" id="apexAutoFormatEnabled" disabled> Format automatically on save</label><label><input type="checkbox" id="apexAutoFormatHardware" disabled> Manufacturer, model, processor, RAM and storage</label><label><input type="checkbox" id="apexAutoFormatSerial" disabled> Uppercase serial numbers (optional)</label><label><input type="checkbox" id="apexAutoFormatNotes" disabled> Clean asset and refurbishment notes (optional)</label><p class="section-note" id="apexAutoFormatStatus" role="status">Loading formatting preferences…</p>';
+    intro.appendChild(panel);autoLoaded=false;
+    const keys={enabled:'apexAutoFormatEnabled',hardware:'apexAutoFormatHardware',serial:'apexAutoFormatSerial',notes:'apexAutoFormatNotes'};
+    const show=p=>{for(const [key,id] of Object.entries(keys)){$(id).checked=!!p[key];$(id).disabled=key!=='enabled'&&!p.enabled;}};
+    const read=()=>Object.fromEntries(Object.entries(keys).map(([key,id])=>[key,$(id).checked]));
+    for(const id of Object.values(keys))$(id).onchange=async()=>{
+     const next=read();for(const key of Object.values(keys))$(key).disabled=true;
+     try{const result=await api.autoFormattingSettings({action:'save',settings:next});if(!result?.ok)throw Error(result?.error||'Could not save preference.');show(result.settings);$('apexAutoFormatStatus').textContent='Saved on this PC. '+(result.settings.enabled?'Formatting runs on asset save.':'Automatic formatting is off.');}
+     catch(error){autoLoaded=false;$('apexAutoFormatStatus').textContent=error.message+' Reopen Settings to reload.';for(const key of Object.values(keys))$(key).disabled=true;}
+    };
+    panel.apexShowPreferences=show;
+   }
+   const panel=$('apexAutoFormatControls');
+   if(panel&&!autoLoaded&&!autoLoading&&currentPage==='settings'&&api.autoFormattingSettings){
+    autoLoading=true;Promise.resolve(api.autoFormattingSettings({action:'get'})).then(result=>{if(!result?.ok)throw Error(result?.error||'Could not read preference.');if(!panel.isConnected)return;panel.apexShowPreferences(result.settings);autoLoaded=true;$('apexAutoFormatStatus').textContent='Applies on this PC. Serial numbers and notes are optional.';}).catch(error=>{if(panel.isConnected)$('apexAutoFormatStatus').textContent=error.message;}).finally(()=>{autoLoading=false;});
+   }
+  }
   // Remove an earlier injected action if a hot-reloaded renderer retained it.
   $('apexSmartCleanButton')?.remove();
  }
  const original=render;render=function(...args){const out=original(...args);install();return out;};
+ const priorPage=setPage;setPage=function(...args){const out=priorPage(...args);if(out&&args[0]==='settings')install();return out;};
  window.ApexSmartCleanerUI={open,install};install();
 })();
