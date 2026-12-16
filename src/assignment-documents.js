@@ -9,7 +9,7 @@
  const date=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'Not recorded';
  function select(data,kind,name){
   if(kind==='microdream'){
-   const record=(data.resprayPallets||[]).find(r=>r.dispatchVersion===2&&r.id===name);
+   const record=data.printDraft?.id===name?data.printDraft:(data.resprayPallets||[]).find(r=>r.dispatchVersion===2&&r.id===name);
    if(!record)throw Error('Microdream dispatch not found.');
    return {name:record.reference,kind,assets:record.manifest};
   }

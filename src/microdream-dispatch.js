@@ -25,6 +25,18 @@
   if(!asset.model?.trim())return 'Model missing for paperwork';
   return '';
  }
+ function draftManifest(state,items,id){
+  const draft=state.resprayAssignments.find(r=>r.id===id&&r.palletName.startsWith('REF:'));
+  if(!draft?.assetIds.length)throw Error('Refresh the reference and select a draft with devices.');
+  const byId=new Map(items.map(a=>[a.id,a]));
+  const manifest=draft.assetIds.map(assetId=>{
+   const a=byId.get(assetId);
+   if(!a||a.deletedAt)throw Error(assetId+': device unavailable. Refresh the reference.');
+   const parts=(state.jobs?.[assetId]?.parts||[]).filter(p=>isCosmetic(p.name)&&p.fitted<p.qty).map(p=>({name:p.name}));
+   return {assetId,manufacturer:a.manufacturer,model:a.model,serial:a.serial,productType:a.productType||a.category,originalPallet:a.pallet,parts};
+  });
+  return {id,reference:draft.reference,palletName:draft.palletName,manifest};
+ }
  function apply(db,command,by='Administrator'){
   const state=structuredClone(db.operations);
   const {type}=command;
@@ -140,5 +152,5 @@
    return {ok:true,dispatch:record,workflow:state};
   }catch(e){return {ok:false,error:e.message};}
  }
- return {same,active,matchesReference,excluded,types,apply};
+ return {draftManifest,same,active,matchesReference,excluded,types,apply};
 });

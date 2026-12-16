@@ -790,7 +790,26 @@ app.whenReady().then(()=>{
  }));
  ipcMain.handle('inventory:microdreamReports',secured(input=>inventoryCall('POST','/v1/microdream-reports',input,()=>{const db=loadDB(),result=require('./microdream-reports').apply(db,input);if(result.ok&&['create','update'].includes(input.action))atomic(dbPath(),db);return result;})));
  ipcMain.handle('inventory:microdreamPreview',secured(async input=>{try{const data=await inventoryCall('GET','/v1/items',null,()=>localList());if(!data.ok)return data;return {ok:true,document:require('./microdream-documents').select(data,input)};}catch(e){return {ok:false,error:e.message};}}));
- ipcMain.handle('inventory:printMicrodreamRequest',secured(async input=>{if(input.dispatchId){
+ async function printDraft(input,label){
+  try{
+   const data=await inventoryCall('GET','/v1/items',null,()=>localList());
+   if(!data.ok)return data;
+   const current=await inventoryCall('GET','/v1/operations',null,()=>({ok:true,workflow:loadDB().operations}));
+   if(!current.ok)return current;
+   const draft=require('./microdream-dispatch').draftManifest(current.workflow,data.items,input.draftId);
+   if(JSON.stringify(draft)!==input.draftSnapshot)throw Error('Reference changed. Refresh and reopen Print.');
+   if(label){
+    if(input.name!==draft.id||input.names||input.document!=='barcode'||!['a4','2x1'].includes(input.size))throw Error('Invalid draft label.');
+    return require('./assignment-output').output(input,win,{printDraft:draft});
+   }
+   if(input.dispatchId!==draft.id||input.documentType!=='manifest')throw Error('Invalid draft manifest.');
+   const document=require('./microdream-documents').forDispatch(draft);
+   return require('./microdream-output').output({...input,manifest:draft},win,null,document);
+  }catch(error){return {ok:false,error:error.message};}
+ }
+ ipcMain.handle('inventory:printMicrodreamRequest',secured(async input=>{
+  if(input.draftId)return printDraft(input,false);
+  if(input.dispatchId){
   const data=await inventoryCall('GET','/v1/operations',null,()=>({ok:true,workflow:loadDB().operations}));
   if(!data.ok)return data;
   const dispatch=data.workflow.resprayPallets.find(r=>r.id===input.dispatchId&&r.dispatchVersion===2);
@@ -806,6 +825,7 @@ app.whenReady().then(()=>{
  }));
  ipcMain.handle('inventory:printAssignment',secured(async input=>{
   if(input?.kind==='microdream'){
+   if(input.draftId)return printDraft(input,true);
    const result=await inventoryCall('GET','/v1/operations',null,()=>({ok:true,workflow:loadDB().operations}));
    if(!result.ok)return result;
    return require('./assignment-output').output(input,win,result.workflow);

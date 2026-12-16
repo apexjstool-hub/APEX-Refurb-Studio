@@ -196,11 +196,9 @@
   }
   function printPreview(record){
    const dispatched=record.dispatchVersion===2;
-   const available=dispatched?'':' disabled';
    modal('Print · '+record.reference,'<label class="field">Document<select>'+
-    '<option value="paperwork">Microdream paperwork</option><option value="manifest"'+available+'>Manifest</option>'+
-    '<option value="2x1"'+available+'>Small Zebra label</option><option value="a4"'+available+'>Large A4 QR</option></select></label>'+
-    (dispatched?'':'<p class="section-note">Return labels and the manifest are available after dispatch.</p>')+
+    '<option value="paperwork">Microdream paperwork</option><option value="manifest">Manifest</option>'+
+    '<option value="2x1">Small Zebra label</option><option value="a4">Large A4 QR</option></select></label>'+
     '<div class="md-print-preview"></div><p role="status" aria-live="polite"></p>'+
     '<div class="md-reference-actions">'+button('Print','send-print','primary')+' '+button('Edit paperwork','edit-paperwork')+' '+button('Save PDF','save-pdf')+'</div>',host=>{
     const picker=host.querySelector('select'),preview=host.querySelector('.md-print-preview'),hint=host.querySelector('[role="status"]');
@@ -214,11 +212,13 @@
      const current=++attempt, type=picker.value;
      job=null;print.disabled=pdf.disabled=true;edit.hidden=type!=='paperwork';hint.textContent='Loading preview…';preview.replaceChildren();
      try{
+      const source=dispatched||type==='paperwork'?record:window.ApexMicrodreamDispatch.draftManifest(state,assets,record.id);
+      const draftJob=dispatched?{}:{draftId:record.id,draftSnapshot:JSON.stringify(source)};
       if(type==='2x1'||type==='a4'){
        const label=document.createElement('div');
        label.className='md-label-surface md-label-surface-'+type;
        const surface=label.attachShadow({mode:'open'});
-       surface.innerHTML=window.ApexAssignmentDocuments.microdreamLabelMarkup({name:record.reference,assets:record.manifest},type);
+       surface.innerHTML=window.ApexAssignmentDocuments.microdreamLabelMarkup({name:record.reference,assets:source.manifest},type);
        const stylesheet=document.createElement('link');
        stylesheet.rel='stylesheet';stylesheet.href='microdream-label.css';
        const styled=new Promise((resolve,reject)=>{
@@ -229,13 +229,13 @@
        preview.append(label);
        await styled;
        if(current!==attempt||!host.isConnected)return;
-       job={kind:'microdream',name:record.id,document:'barcode',size:type};
+       job={...draftJob,kind:'microdream',name:record.id,document:'barcode',size:type};
       }else{
-       const manifest=type==='manifest'?record:undefined;
+       const manifest=type==='manifest'?source:undefined;
        let printDocument;
        if(manifest){
-        printDocument=docs.forDispatch(record);
-        job={dispatchId:record.id,documentType:'manifest',expectedFingerprint:printDocument.fingerprint};
+        printDocument=docs.forDispatch(source);
+        job={...draftJob,dispatchId:record.id,documentType:'manifest',expectedFingerprint:printDocument.fingerprint};
        }else{
         const result=await api.microdreamReports({action:'create',referenceName:record.reference});
         if(current!==attempt||!host.isConnected)return;
@@ -264,12 +264,12 @@
     async function output(mode){
      if(!job||print.disabled)return;
      const deviceName=job.size==='2x1'?savedPrinter():savedPaperworkPrinter();
-     if(mode==='silent'&&!deviceName){hint.textContent='Choose the '+(job.size==='2x1'?'label':'A4')+' printer in Settings → Microdream Printing.';return;}
-     print.disabled=pdf.disabled=picker.disabled=edit.disabled=true;hint.textContent=mode==='pdf'?'':'Sending to '+deviceName+'…';
+     if(mode==='silent'&&!deviceName)mode='print';
+     print.disabled=pdf.disabled=picker.disabled=edit.disabled=true;hint.textContent=mode==='pdf'?'':mode==='print'?'Opening print dialog…':'Sending to '+deviceName+'…';
      try{
       const input=mode==='pdf'?{...job,mode}:{...job,mode,deviceName};
       const result=await (job.kind?api.printAssignment(input):api.printMicrodreamRequest(input));
-      hint.textContent=result.ok?(mode==='pdf'?'PDF saved.':'Sent to '+deviceName+'.'):result.cancelled?'':result.error||'Could not complete the print request.';
+      hint.textContent=result.ok?(mode==='pdf'?'PDF saved.':mode==='print'?'Print job submitted.':'Sent to '+deviceName+'.'):result.cancelled?'':result.error||'Could not complete the print request.';
      }catch(e){hint.textContent=e.message;}
      finally{print.disabled=pdf.disabled=picker.disabled=edit.disabled=false;}
     }

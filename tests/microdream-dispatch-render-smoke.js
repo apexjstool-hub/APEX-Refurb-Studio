@@ -197,7 +197,7 @@ app.whenReady().then(async()=>{
  assert.equal(results.partialAllowsUndo,false);
  assert.deepEqual(results.actionLayout,{listHidden:true,rows:3});
  assert.deepEqual(results.options,['Microdream paperwork','Manifest','Small Zebra label','Large A4 QR']);
- assert.deepEqual(results.draftPrintOptions,[false,true,true,true]);
+ assert.deepEqual(results.draftPrintOptions,[false,false,false,false]);
  assert.deepEqual(results.undo,{type:'undoMicrodreamDispatch',dispatchId:'undo-test',expectedUpdatedAt:'undo-revision'});
  assert.equal(results.crateHasNoCheckboxes,true);
  assert.equal(results.awaitingBadge,'Awaiting dispatch');
