@@ -1,0 +1,35 @@
+name: Publish verified 4.5.13 Windows build
+on:
+  push:
+    branches: [publish/4.5.13-verified]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'apexjstool-hub/APEX-Refurb-Studio'
+    runs-on: ubuntu-latest
+    env:
+      BUILD: f6f3f653ba1459e082573da9964c04d1a68573dc
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f6f3f653ba1459e082573da9964c04d1a68573dc
+      - name: Validate saved build and publish stable release
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$BUILD"
+          test "$(gh release view --json tagName -q .tagName)" = v4.5.12
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17134999002/zip > update.zip
+          echo '08752b693b6fdaf96541767eda68f7cd67eeba8f6a389d487dfcf31b62689b0b  update.zip' | sha256sum -c -
+          unzip -q update.zip -d dist
+          node scripts/verify-release-files.js
+          exe=APEX-Refurb-Studio-Setup-4.5.13.exe
+          test -s dist/$exe.blockmap
+          if gh release view v4.5.13 >/dev/null 2>&1; then exit 1; fi
+          tag=$(git ls-remote origin refs/tags/v4.5.13 | cut -f1)
+          if [ -z "$tag" ]; then git push origin "$BUILD:refs/tags/v4.5.13"; else test "$tag" = "$BUILD"; fi
+          gh release create v4.5.13 --verify-tag --latest --title 'APEX Management Studio 4.5.13 - Automatic refurbishment stages' --notes 'Advance the job stage after parts fitting, respray and QC. Keep held jobs on hold.' dist/$exe dist/$exe.blockmap dist/latest.yml
+          gh release view v4.5.13 --json isDraft,isPrerelease,assets | jq -e --arg exe "$exe" '(.isDraft==false and .isPrerelease==false) and ([.assets[].name]|contains([$exe,($exe+".blockmap"),"latest.yml"]))'
+          test "$(gh release view --json tagName -q .tagName)" = v4.5.13
