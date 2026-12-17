@@ -33,3 +33,11 @@ test('Microdream inspection advances only after final respray task',()=>{
  check(job.parts[0]);assert.equal(job.status,'Awaiting Respray');
  check(job.parts[1]);assert.equal(job.status,'Awaiting QC');
 });
+
+test('partial quantities and received-only respray stay open',()=>{
+ const {job,run}=setup(['Battery','Respray']);
+ job.parts[0].qty=2;
+ assert.equal(run({type:'confirmPartFitted',partId:'Battery',expectedQty:2,expectedReceived:0,expectedFitted:0,qty:1}),'Awaiting Parts');
+ job.parts[1].received=1;
+ assert.equal(run({type:'confirmPartFitted',partId:'Battery',expectedQty:2,expectedReceived:1,expectedFitted:1,qty:1}),'Awaiting Respray');
+});
