@@ -254,6 +254,43 @@ function closeModal(){$('modalLayer').classList.add('hidden');$('modalContent').
 const optionHtml=(name,values,selected)=>`<select name="${html(name)}">${values.map(v=>`<option ${v===selected?'selected':''}>${html(v)}</option>`).join('')}</select>`;
 function fillOptions(id,choices,value){$(id).innerHTML=choices.map(v=>`<option value="${html(v)}" ${v===value?'selected':''}>${html(v)}</option>`).join('');}
 const APEX_TEST_LABELS={"display":"Display / LCD","touchscreen":"Touchscreen","keyboard":"Keyboard","pointer":"Touchpad","audio":"Speakers","microphone":"Microphone","camera":"Webcam","wifi":"Wi-Fi","bluetooth":"Bluetooth","battery":"Battery","physical":"Ports / connections","system":"Storage / internal hardware","hardware":"Hardware checks","health":"Windows health","gauntlet":"Stability test","advanced":"Advanced diagnostics","cosmetics":"Cosmetic inspection"};
+// Derive fault lines from current tests. Never copy generated text into saved notes.
+function refurbNoteView(asset){
+ const manual=String(asset.refurbNotes||'').replace(/\r\n?/g,'\n');
+ const lines=manual?manual.split('\n'):[];
+ const key=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
+ const groups=new Map();
+ for(const [id,value] of Object.entries(asset.diagnosticTests||{})){
+  if(!Object.hasOwn(APEX_TEST_LABELS,id)||String(value?.status||value).toLowerCase()!=='fail')continue;
+  const label=APEX_TEST_LABELS[id]+' — FAIL';
+  const comment=String(value?.comment||'').trim().replace(/\s*\r?\n\s*/g,' ');
+  const group=comment?key(comment):'\n'+id;
+  if(!groups.has(group))groups.set(group,{labels:[],comment});
+  groups.get(group).labels.push(label);
+ }
+ const extra=[],decorated=new Map();
+ for(const {labels,comment} of groups.values()){
+  const label=labels.join(' / '),full=label+(comment?' — '+comment:'');
+  const exact=lines.findIndex(line=>key(line)===key(full));
+  const index=exact>=0?exact:comment?lines.findIndex(line=>key(line)===key(comment)):-1;
+  if(index<0)extra.push({text:full,fault:true});
+  else decorated.set(index,exact>=0?lines[index]:label+' — '+lines[index]);
+ }
+ const rows=extra.concat(lines.map((line,i)=>({text:decorated.get(i)??line,original:line,fault:decorated.has(i)})));
+ const text=rows.map(row=>row.text).join('\n');
+ function saved(value){
+  if(value===text)return manual;
+  const pending=rows.filter(row=>row.fault);
+  return value.split('\n').flatMap(line=>{
+   const i=pending.findIndex(row=>row.text===line);
+   if(i<0)return [line];
+   const [row]=pending.splice(i,1);
+   return row.original===undefined?[]:[row.original];
+  }).join('\n');
+ }
+ return {text,rows,saved,limit:5000+Math.max(0,text.length-manual.length)};
+}
+let activeRefurbView=null;
 function renderImportedTests(asset){
  const recorded=Object.entries(asset.diagnosticTests||{}).filter(([key,value])=>APEX_TEST_LABELS[key]&&['pass','fail','unsupported'].includes(value?.status||value));
  const passed=recorded.filter(([,v])=>(v?.status||v)==='pass').length;
@@ -265,11 +302,14 @@ function renderImportedTests(asset){
   return `<div class="apex-test-tile ${ok?'apex-test-tile-ok':na?'':'apex-test-tile-bad'}"><span class="apex-test-symbol" aria-hidden="true">${ok?'✓':na?'–':'!'}</span><span class="apex-test-name">${html(APEX_TEST_LABELS[id])}${comment?`<small class="apex-test-comment">${html(comment)}</small>`:''}</span><b class="apex-test-result ${ok?'apex-test-pass':na?'':'apex-test-fail'}">${outcome.toUpperCase()}</b></div>`;
  }).join(''):'<div class="apex-test-empty"><span class="apex-test-empty-icon">▦</span><div><strong>No tests received yet</strong><p>Enter this Asset ID in APEX Diagnostics, connect to the hub and mark completed checks Pass or Fail.</p></div></div>';
  const commented=Object.entries(asset.diagnosticTests||{}).filter(([id,value])=>APEX_TEST_LABELS[id]&&typeof value==='object'&&String(value.comment||'').trim());
- const faults=recorded.filter(([,value])=>(value?.status||value)==='fail');
  const notes=rows=>rows.map(([id,value])=>`<p><strong>${html(APEX_TEST_LABELS[id])} — ${html((value?.status||value).toUpperCase())}</strong>${typeof value==='object'&&value?.comment?`<span>${html(value.comment)}</span>`:''}</p>`).join('');
- const engineer=$('apexDiagnosticEngineerNotes'),refurb=$('apexDiagnosticRefurbNotes');
+ const engineer=$('apexDiagnosticEngineerNotes');
  if(engineer)engineer.innerHTML=commented.length?`<h4>Imported engineer notes from Diagnostics</h4>${notes(commented)}<small>Read-only diagnostic evidence. Edit test comments in Diagnostics.</small>`:'';
- if(refurb)refurb.innerHTML=faults.length?`<h4>Diagnostic faults for refurbishment</h4>${notes(faults)}<small>Automatically updated from failed tests. Your editable refurbishment notes above are preserved.</small>`:'';
+ activeRefurbView=refurbNoteView(asset);
+ const field=$('editRefurbNotes');
+ field.maxLength=activeRefurbView.limit;
+ field.value=activeRefurbView.text;
+ $('refurbNotesHelp').textContent='Failed tests appear here automatically and print on the repair worksheet. Add your own notes on separate lines. Update test results in Diagnostics.';
 }
 function renderRefurbishment(asset){
  const box=$('refurbContent'),status=$('refurbSyncLabel');
@@ -317,7 +357,7 @@ function openAsset(id=''){
  $('assetAdvanced').classList.add('hidden');$('assetAdvancedToggle').setAttribute('aria-expanded','false');$('assetAdvancedToggle').textContent='Advanced inspection & history ↓';
  updateAssetOverview();
 }
-function readAsset(){const f=Object.fromEntries(new FormData($('assetEditor')));f.id=String(f.id||'').trim().toUpperCase();f.inspection={cosmetic:f.cosmetic,functional:f.functional,battery:f.battery};return f;}
+function readAsset(){const f=Object.fromEntries(new FormData($('assetEditor')));if(activeRefurbView&&typeof f.refurbNotes==='string')f.refurbNotes=activeRefurbView.saved(f.refurbNotes);f.id=String(f.id||'').trim().toUpperCase();f.inspection={cosmetic:f.cosmetic,functional:f.functional,battery:f.battery};return f;}
 function updateAssetPalletReference(){
  if(currentPage!=='asset')return;
  const input=$('editPalletReference');
@@ -334,7 +374,7 @@ function updateAssetOverview(){if(currentPage!=='asset')return;updateAssetPallet
  $('applySuggested').disabled=suggested.grade==='Pending';
 }
 window.addEventListener('apex:workflow-updated',()=>{if(currentPage==='asset')updateAssetOverview();});
-async function saveAsset(e){e?.preventDefault();if($('assetTopSave').disabled)return;const savedSection=$('assetPage').dataset.section;const data=readAsset();if(!data.id||!data.model.trim()){$('assetError').textContent='Asset ID and model are required.';return;}
+async function saveAsset(e){e?.preventDefault();if($('assetTopSave').disabled)return;const savedSection=$('assetPage').dataset.section;const data=readAsset();if(data.refurbNotes?.length>5000){$('assetError').textContent='Keep your own refurb notes within 5,000 characters.';return;}if(!data.id||!data.model.trim()){$('assetError').textContent='Asset ID and model are required.';return;}
  if(!data.location.trim()){$('assetError').textContent='Location is required.';return;}
  const qaArchive=window.ApexCompletedQA?.same(data.location,'Completed QA');
  if(qaArchive&&!await apexConfirm('Move '+data.id+' to Completed QA? This saves Completed QA in the asset Location field and archives it from active pages, keeping the original pallet ID and repair history.'))return;
