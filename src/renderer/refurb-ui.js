@@ -629,9 +629,20 @@ function worksheetMarkup(id){const a=item(id),j=ops.jobs[id];if(!a)throw Error('
  const qr=window.ApexAssetLabelQR.qrCodeSvg(window.ApexAssetLabelQR.makePayload(a));
  const reqs=j?.parts||a.refurbishment?.repairs||[];
  const ref=a.refurbishment||{};const latest=Array.isArray(ref.reports)?ref.reports.find(r=>r.key===ref.latestKey)||ref.reports.at(-1):ref;const notes=latest?.notes||ref.notes||'';const cos=latest?.cosmeticIssues||ref.cosmeticIssues||'';
- const comments=refurbNoteView(a).rows.map(row=>(row.fault?'☐ ':'')+row.text).join('\n');
- const worksheetNotes=[['Cosmetic findings',cos],['Inspection notes',notes],['Refurbishment comments',comments],['Repair job notes',j?.notes]].filter(([,value])=>String(value??'').trim());
- const worksheetNotesMarkup=worksheetNotes.length?worksheetNotes.map(([label,value])=>`<p class="ops-sheet-note" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:none;overflow:visible"><b>${esc(label)}</b><br>${esc(String(value).trim())}</p>`).join(''):'<p class="ops-sheet-note">No inspection or refurbishment notes submitted yet.</p>';
+ const worksheetNotes=[
+  ['Cosmetic findings',cos],['Inspection notes',notes],
+  ['Refurbishment comments',refurbNoteView(a).text],['Repair job notes',j?.notes]
+ ];
+ const worksheetNotesMarkup=worksheetNotes.map(([label,value])=>{
+  const lines=String(value??'').split(/\r\n?|\n/).map(line=>line.trim().replace(/^(?:[•☐▪◦]|[-*] (?=\S))\s*/u,'').trim()).filter(Boolean);
+  if(!lines.length)return '';
+  const entries=lines.map(line=>{
+   const fault=line.match(/^(.+? — FAIL(?: \/ .+? — FAIL)*)(?: — (.*))?$/);
+   const body=fault?'<strong>'+esc(fault[1])+'</strong>'+(fault[2]?' — '+esc(fault[2]):''):esc(line);
+   return '<li style="display:list-item;list-style:disc outside;margin:0 0 0.7mm;line-height:1.35;overflow-wrap:anywhere;break-inside:avoid">'+body+'</li>';
+  }).join('');
+  return '<div class="ops-sheet-note" style="white-space:normal;max-height:none;overflow:visible"><b style="display:block;break-after:avoid">'+esc(label)+'</b><ul style="display:block;padding:0 0 0 5mm;margin:0.8mm 0 2mm">'+entries+'</ul></div>';
+ }).join('')||'<p class="ops-sheet-note">No inspection or refurbishment notes submitted yet.</p>';
  return `<div class="ops-sheet"><header><div><b>APEX / REFURB MANAGEMENT</b><h1>DEVICE REPAIR WORKSHEET</h1><small>Print date: ${esc(new Date().toLocaleDateString('en-GB'))} · A4</small></div><div class="ops-paper-qr">${qr}</div></header><h2>${esc(deviceName(a))}</h2><div class="ops-sheet-cols"><span><b>ASSET ID</b><br>${window.ApexReportBarcode.inline(a.id,window.ApexAssetBarcode)}</span><span><b>SERIAL</b><br>${esc(a.serial||'—')}</span><span><b>CONDITION</b><br>${esc(a.condition)}</span><span><b>JOB STATUS</b><br>${esc(j?.status||'Received')}</span></div><h3>REPLACEMENT PARTS & REPAIRS</h3><table><thead><tr><th style="width:12mm">✓</th><th>Part / action required</th><th style="width:13mm">Qty</th></tr></thead><tbody>${reqs.map(p=>`<tr><td>☐</td><td>${esc(p.name)}</td><td>${Number(p.qty||p.quantity)||1}</td></tr>`).join('')||'<tr><td>☐</td><td>No replacement parts recorded</td><td>—</td></tr>'}</tbody></table><h3>COSMETIC / REFURB NOTES</h3>${worksheetNotesMarkup}<h3>FINAL CHECKS</h3><div class="ops-sheet-checks">${checks.map(k=>`<span>☐ ${esc(k)}</span>`).join('')}</div><footer><div>Technician: __________________________</div><div>Date: __________________</div></footer><div class="ops-paper-bottom">Place inside laptop · QR is the matching RefurbFlow / APEX Diagnostics device identity</div></div>`;}
 let printCleanup=null;
 function printDocument(markup,title='APEX report',paper='A4'){markup=window.ApexReportBarcode.printStyles+markup;if(window.ApexReportPreview?.capture){window.ApexReportPreview.capture(markup,title,paper,'report');return;}if(printCleanup)printCleanup();const pane=document.createElement('div');pane.id='opsPrintArea';pane.innerHTML=markup;window.ApexReportBrand.apply(pane);document.body.appendChild(pane);

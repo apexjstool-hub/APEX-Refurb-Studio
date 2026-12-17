@@ -13,9 +13,21 @@ test('faults and manual notes survive editor round trips without duplicates',()=
  assert.equal(ctx.refurbNoteView({...asset,diagnosticTests:{wifi:'pass'}}).text,asset.refurbNotes);
  assert.equal(ctx.refurbNoteView({...asset,refurbNotes:''}).saved(ctx.refurbNoteView({...asset,refurbNotes:''}).text),'');
 });
-test('A4 worksheet includes fault checkboxes, comments and existing checks',()=>{
+test('A4 worksheet includes bulleted faults, comments and existing checks',()=>{
  const sheet=ctx.worksheetMarkup('TEST');
- assert.match(sheet,/☐ Wi-Fi — FAIL/);assert.match(sheet,/☐ Battery — FAIL — Battery dead at 74%/);
+ const notes=sheet.split('COSMETIC / REFURB NOTES</h3>')[1].split('<h3>FINAL CHECKS')[0];
+ assert.doesNotMatch(notes,/☐/);
+ assert.match(notes,/<strong>Wi-Fi — FAIL<\/strong>/);
+ assert.match(notes,/<strong>Battery — FAIL<\/strong> — Battery dead at 74%/);
+ assert.equal(notes.match(/<li /g).length,6);
+ assert.ok(sheet.includes('<td>☐</td>'));
  assert.equal(sheet.split('Low signal').length,2);assert.doesNotMatch(sheet,/Audio|Webcam|<test>/);
  for(const value of ['&lt;test','Check hinges','Keep original cover','Lid','☐ Retest'])assert.ok(sheet.includes(value));
+});
+test('existing note markers and blank lines do not duplicate bullets',()=>{
+ const asset=ctx.item();
+ asset.refurbishment={cosmeticIssues:'• Lid scratch\r\n\r\n☐ Light wear',notes:'- Inspect hinge'};
+ const sheet=ctx.worksheetMarkup('TEST');
+ for(const line of ['Lid scratch','Light wear','Inspect hinge'])assert.ok(sheet.includes('>'+line+'</li>'));
+ assert.equal(sheet.match(/<li /g).length,9);
 });
