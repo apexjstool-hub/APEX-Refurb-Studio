@@ -1,7 +1,7 @@
 'use strict';
 /* APEX Refurb Management — renderer, sharing the authenticated IPC bridge from the inventory desktop app. */
 (function(){
-const stages=['Received','Inspected','Awaiting Parts','Awaiting Respray','Ready for Repair','Repair In Progress','Quality Control','Completed','On Hold'];
+const stages=['Received','Inspected','Awaiting Parts','Awaiting Respray','Ready for Repair','Repair In Progress','Awaiting QC','Quality Control','Completed','On Hold'];
 const checks=['Visual inspection','Required parts fitted','Hardware retest','Final clean & sign-off'];
 const pages={refurbJobs:'Refurb Jobs',parts:'Parts Required',partsOrdered:'Parts Ordered',orders:'Purchase Orders',deliveries:'Deliveries',qc:'Quality Control',completed:'Completed',activity:'Activity History'};
 Object.assign(PAGE_NAMES,pages);for(const [key,name] of Object.entries(pages))PAGE_SUBS[key]=name;
@@ -196,7 +196,7 @@ function draw(){
  syncPartSelection();
  $('ordersContent').innerHTML=`<div class="ops-toolbar">${ops.orders.some(o=>o.status==='Draft')?btn('Review automatic draft →','order',ops.orders.find(o=>o.status==='Draft').id,'primary'):''} ${btn('Manual purchase order','newOrder','','secondary')} ${parts.some(p=>p.onOrder>0&&p.received<p.qty&&!['Completed','On Hold'].includes(ops.jobs[p.assetId]?.status))?btn('Receive all orders','receiveOrders','','primary'):''} <span class="section-note">Costs are entered manually in GBP. This does not purchase anything from suppliers automatically.</span></div><div class="section-panel ops-table-wrap"><table class="asset-table"><thead><tr><th>Order</th><th>Supplier</th><th>Lines</th><th>Expected</th><th>Cost</th><th>Status</th><th></th></tr></thead><tbody>${ops.orders.map(o=>`<tr><td><b>${esc(o.id)}</b><div class="section-note">${esc(o.reference||'No reference')}</div></td><td>${esc(o.supplier||'Choose supplier')}</td><td>${o.lines.length}</td><td>${esc(o.expectedAt||'Not set')}</td><td>£${Number(o.cost||0).toFixed(2)}</td><td>${pill(orderState(o))}</td><td>${btn(o.status==='Draft'?'Review draft →':'Details →','order',o.id)} ${btn('Delete','deleteOrder',o.id)}</td></tr>`).join('')||'<tr><td colspan="7">No purchase orders yet.</td></tr>'}</tbody></table></div>`;
  $('deliveriesContent').innerHTML=`<div class="ops-toolbar"><span class="section-note">Use Receive to book partial or complete deliveries. Received stock updates the linked laptop immediately.</span>${parts.some(p=>p.onOrder>0&&p.received<p.qty&&!['Completed','On Hold'].includes(ops.jobs[p.assetId]?.status))?btn('Receive all orders','receiveOrders','','primary'):''}</div><div class="section-panel ops-table-wrap"><table class="asset-table"><thead><tr><th>Order / Supplier</th><th>Part</th><th>Asset</th><th>Expected date</th><th>Received</th><th>Action</th></tr></thead><tbody>${ops.orders.filter(o=>o.status!=='Draft').flatMap(o=>o.lines.filter(l=>l.received<l.qty).map(l=>`<tr><td><b>${esc(o.id)}</b><div class="section-note">${esc(o.supplier)}</div></td><td>${esc(l.name)}</td><td><button type="button" class="asset-link" data-op="open" data-id="${esc(l.assetId)}">${esc(l.assetId)}</button></td><td>${esc(o.expectedAt||'—')}</td><td>${l.received} / ${l.qty}</td><td>${btn('Receive →','receive',o.id+'|'+l.assetId+'|'+l.partId,'primary')}</td></tr>`)).join('')||'<tr><td colspan="6">No deliveries outstanding.</td></tr>'}</tbody></table></div>`;
- $('qcContent').innerHTML=jobsTable(js.filter(j=>['Quality Control','Ready for Repair','Repair In Progress','On Hold'].includes(j.status)))+'<p class="section-note">Complete the four QC checks on each job. The app blocks completion while repairs or QC remain unfinished.</p>';
+ $('qcContent').innerHTML=jobsTable(js.filter(j=>['Awaiting QC','Quality Control','Ready for Repair','Repair In Progress','On Hold'].includes(j.status)))+'<p class="section-note">Complete the four QC checks on each job. The app blocks completion while repairs or QC remain unfinished.</p>';
  $('completedContent').innerHTML=jobsTable(js.filter(j=>j.status==='Completed'));
  $('activityContent').innerHTML=`<div class="section-panel"><div class="ops-log">${ops.audit.slice(0,200).map(x=>`<div><time>${esc(shortDate(x.at))}</time><b>${esc(x.type)}</b><span>${esc(x.assetId||'System')}</span><p>${esc(x.detail)}</p></div>`).join('')||empty('No refurbishment actions recorded yet.')}</div></div>`;
  renderAsset();
@@ -623,7 +623,26 @@ showModal('Purchase order '+id,'PARTS / ORDER DETAILS',`<div class="modal-body">
 function receiveModal(ref){const [orderId,assetId,partId]=ref.split('|'),o=ops.orders.find(x=>x.id===orderId),l=o?.lines.find(x=>x.assetId===assetId&&x.partId===partId);if(!l)return;
 const remaining=l.qty-l.received;showModal('Receive delivery','PURCHASING / GOODS IN',`<form class="modal-body" id="opsReceiveForm"><p><b>${esc(l.name)}</b> for ${esc(assetId)}<br>${esc(o.supplier)} · ${esc(orderId)}</p><p class="section-note">${remaining} outstanding · partial receipt supported.</p><label class="field">Quantity received now<input name="qty" required type="number" min="1" max="${remaining}" value="${remaining}"></label><div class="modal-actions"><button class="secondary" type="button" id="opsCancel">Cancel</button><button class="primary" type="submit">Confirm receipt</button></div></form>`);$('opsCancel').onclick=closeModal;$('opsReceiveForm').onsubmit=async e=>{e.preventDefault();if(await action({type:'receiveOrder',orderId,assetId,partId,qty:Number(new FormData(e.target).get('qty'))}))closeModal();};}
 function qcModal(id){const j=ops.jobs[id];if(!j)return;
-showModal('Final quality control','APEX / QC CHECKLIST',`<div class="modal-body"><p class="section-note">All checks must be complete and every required part fitted before the job can be marked Completed.</p><div class="ops-qc-list">${checks.map(k=>`<label><input data-check="${esc(k)}" type="checkbox" ${j.qc?.[k]?'checked':''}><span>${esc(k)}</span></label>`).join('')}</div><div class="modal-actions"><button class="secondary" type="button" id="opsCancel">Close</button><button class="primary" type="button" id="opsPrintQC">Print QC report</button></div></div>`);$('opsCancel').onclick=closeModal;$('opsPrintQC').onclick=()=>{closeModal();printQCReport(id);};document.querySelectorAll('[data-check]').forEach(e=>e.onchange=async()=>{const success=await action({type:'qc',assetId:id,check:e.dataset.check,passed:e.checked});if(!success)e.checked=!e.checked;});}
+showModal('Final quality control','APEX / QC CHECKLIST',`<div class="modal-body"><p class="section-note">The job completes automatically once all four checks, replacement parts and respray work are finished.</p><p id="qcLiveStage" role="status">Job stage · ${esc(j.status)}</p><div class="ops-qc-list">${checks.map(k=>`<label><input data-check="${esc(k)}" type="checkbox" ${j.qc?.[k]?'checked':''}><span>${esc(k)}</span></label>`).join('')}</div><div class="modal-actions"><button class="secondary" type="button" id="opsCancel">Close</button><button class="primary" type="button" id="opsPrintQC">Print QC report</button></div></div>`);$('opsCancel').onclick=closeModal;$('opsPrintQC').onclick=()=>{closeModal();printQCReport(id);};const stage=$('qcLiveStage');
+ let queue=Promise.resolve(),pending=0;
+ document.querySelectorAll('[data-check]').forEach(e=>e.onchange=()=>{
+  const check=e.dataset.check,passed=e.checked;
+  pending++;e.disabled=true;stage.textContent='Saving checks…';
+  $('opsPrintQC').disabled=true;
+  queue=queue.then(async()=>{
+   try{if(!await action({type:'qc',assetId:id,check,passed}))e.checked=!passed;}
+   catch{e.checked=!passed;notify('Could not save QC. Refresh and retry.');}
+   finally{
+    pending--;e.disabled=false;
+    if(!pending&&stage.isConnected){
+     stage.textContent='Job stage · '+ops.jobs[id].status;
+     $('opsPrintQC').disabled=false;
+    }
+   }
+  });
+  return queue;
+ });
+}
 // On-screen A5 worksheet; QR encodes EXACTLY the original Diagnostics / RefurbFlow identity fields.
 function worksheetMarkup(id){const a=item(id),j=ops.jobs[id];if(!a)throw Error('Unknown asset');
  const qr=window.ApexAssetLabelQR.qrCodeSvg(window.ApexAssetLabelQR.makePayload(a));

@@ -283,7 +283,7 @@
    try{
     const result=await api.workflowAction(command);
     if(!result.ok)throw Error(result.error);
-    closeModal();done?.(result.dispatch);
+    closeModal();done?.(result.dispatch);if(result.stageWarning)notify(result.stageWarning);
    }catch(e){status(e.message);const hint=[...document.querySelectorAll('.modal-body [role="status"]')].at(-1);if(hint)hint.textContent=e.message;}
    finally{busy=false;}
   }

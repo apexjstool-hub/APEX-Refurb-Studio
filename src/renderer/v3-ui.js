@@ -146,7 +146,7 @@ manage.onclick=()=>{
  });
 };
 function attention(){const host=$('v3Today');if(!host)return;const ops=snapshot(),jobs=Object.values(ops.jobs||{});const parts=jobs.reduce((n,j)=>n+(j.parts||[]).length,0);
-const tiles=[['Registered laptops',items.length,'inventory'],['Refurb jobs',jobs.length,'refurbJobs'],['Parts required',parts,'refurbJobs'],['Final QC',jobs.filter(j=>j.status==='Quality Control').length,'qc']];
+const tiles=[['Registered laptops',items.length,'inventory'],['Refurb jobs',jobs.length,'refurbJobs'],['Parts required',parts,'refurbJobs'],['Final QC',jobs.filter(j=>['Awaiting QC','Quality Control'].includes(j.status)).length,'qc']];
 host.innerHTML=tiles.map(([t,n,id])=>`<button type="button" class="v3-today-tile" data-go="${id}"><small>${t}</small><strong>${n}</strong><span>Open →</span></button>`).join('');host.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>setPage(b.dataset.go));}
 const dashboard=$('dashboardPage');const today=document.createElement('div');today.id='v3Today';today.className='v3-today';dashboard.querySelector('.metrics')?.before(today);
 // Reapply action indicators when the hub refreshes or workflow changes.

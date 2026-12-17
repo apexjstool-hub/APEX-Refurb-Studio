@@ -19,7 +19,7 @@
  };
  const word=(value)=>'<span class="qa-status '+(/completed|not required/i.test(value)?'qa-done':/outstanding|not recorded|no refurbishment|needs verification/i.test(value)?'qa-review':'')+'">'+esc(value)+'</span>';
  const fields=[['repair','Repair','partsStatus'],['respray','Respray','sprayStatus'],['qc','Quality control','qcStatus'],['refurbishment','Refurbishment','refurbStatus']];
- const stages=['Received','Inspected','Awaiting Parts','Ready for Repair','Repair In Progress','Quality Control','Completed','On Hold'];
+ const stages=['Received','Inspected','Awaiting Parts','Awaiting Respray','Ready for Repair','Repair In Progress','Awaiting QC','Quality Control','Completed','On Hold'];
  const isDone=v=>/completed|not required/i.test(v);
  const validAssets=()=>archive().assets.filter(a=>!a.deletedAt);
  const prune=()=>{const valid=new Set(validAssets().map(a=>a.id));for(const id of selected)if(!valid.has(id))selected.delete(id);};

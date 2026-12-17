@@ -2,7 +2,7 @@
 /* APEX refurbishment workflow. Admin-only writes; device intake can create requirements but cannot place orders. */
 const requirements=require('./part-requirements');
 const {isCosmetic,isSmartKey,isReplacement}=require('./repair-work-type');
-const STATUSES=['Received','Inspected','Awaiting Parts','Awaiting Respray','Ready for Repair','Repair In Progress','Quality Control','Completed','On Hold'];
+const STATUSES=['Received','Inspected','Awaiting Parts','Awaiting Respray','Ready for Repair','Repair In Progress','Awaiting QC','Quality Control','Completed','On Hold'];
 const PART_STATUSES=['Needed','Ordered','Partially Received','Received','Fitted'];
 const QC=['Visual inspection','Required parts fitted','Hardware retest','Final clean & sign-off'];
 const clip=(v,n=200)=>String(v??'').trim().slice(0,n);
@@ -69,6 +69,10 @@ function syncRefurb(s,asset,action){
   if(existing){const latestQty=Math.max(1,Math.min(999,Number(request.quantity)||1));if(latestQty>existing.qty){existing.qty=latestQty;changed=true;}continue;} // Never erase ordered or received quantities on an older report.
   job.parts.push({id:uid(),name,qty:Math.max(1,Math.min(999,Number(request.quantity)||1)),received:0,fitted:0,sourceKey:key,notes:'',createdAt:stamp()});changed=true;
  }
+ if(changed&&job.parts.some(p=>!isSmartKey(p.name)&&p.fitted<p.qty)){
+  if(job.qc){job.qc['Required parts fitted']=false;job.qc['Final clean & sign-off']=false;}
+  advanceStage(s,job,'RefurbFlow');
+ }
  if(changed){autoDraft(s,asset.id);if(job.parts.some(p=>p.received<p.qty)&&['Received','Inspected','Ready for Repair'].includes(job.status))job.status='Awaiting Parts';job.updatedAt=stamp();history(s,'RefurbFlow synced',`Imported ${parts.length} requirements from RefurbFlow`,asset.id);}
  return changed;
 }
@@ -90,6 +94,18 @@ function autoDraft(s,assetId){
  if(!lines.length){s.orders=s.orders.filter(o=>o!==draft);return null;}
  return draft;
 }
+function advanceStage(s,job,by){
+ if(!job||job.status==='On Hold')return false;
+ const open=job.parts.filter(p=>!isSmartKey(p.name)&&!(Number.isSafeInteger(p.qty)&&p.qty>0&&Number.isSafeInteger(p.fitted)&&p.fitted===p.qty));
+ const parts=open.filter(p=>isReplacement(p.name));
+ const next=parts.length?(parts.some(p=>p.received<p.qty)?'Awaiting Parts':'Repair In Progress'):
+  open.length?'Awaiting Respray':QC.every(k=>job.qc?.[k]===true)?'Completed':'Awaiting QC';
+ if(next===job.status)return false;
+ const previous=job.status;
+ job.status=next;job.updatedAt=stamp();
+ history(s,'Automatic job stage',previous+' → '+next,job.assetId,by);
+ return true;
+}
 function validateCompletion(job){if(job.parts.some(p=>p.fitted<p.qty))throw Error('All required parts must be fitted before completing the job.');
  if(QC.some(k=>job.qc[k]!==true))throw Error('Complete the four QC checks before finishing this job.');}
 function completeDispatchedRespray(s,job,part,assetId,at,by){
@@ -102,6 +118,7 @@ function completeDispatchedRespray(s,job,part,assetId,at,by){
    part.received=part.qty;part.fitted=part.qty;
    part.lastReceivedAt=at;part.lastReceivedBy=by;
    part.lastProgressAt=at;part.lastProgressBy=by;job.updatedAt=at;
+   advanceStage(s,job,by);
 }
 function apply(state,assets,cmd,by='Administrator'){
  const s=init(state);try{
@@ -205,6 +222,7 @@ function apply(state,assets,cmd,by='Administrator'){
    const applied=Math.min(remaining,Math.max(0,line.qty-line.received));line.received+=applied;remaining-=applied;if(applied)order.updatedAt=stamp();
   }
   p.fitted+=qty;p.lastReceivedAt=stamp();p.lastReceivedBy=by;p.lastProgressAt=stamp();p.lastProgressBy=by;j.updatedAt=stamp();
+  advanceStage(s,j,by);
   history(s,'Part fitted',p.name+' × '+qty+'; receipt verified during fitting',id,by);
   return {ok:true,workflow:s};
  }
@@ -254,7 +272,7 @@ function apply(state,assets,cmd,by='Administrator'){
  if(type==='removePart'){
   const j=ensure(s,id,assets),p=j.parts.find(p=>p.id===cmd.partId);if(!p)throw Error('Part not found.');
   if(p.received||p.fitted||s.orders.some(o=>o.status!=='Draft'&&o.lines.some(l=>l.assetId===id&&l.partId===p.id)))throw Error('Cannot remove a part already ordered, received or fitted. Archive the job instead.');
-  j.parts=j.parts.filter(x=>x!==p);j.updatedAt=stamp();history(s,'Part removed',p.name,id,by);autoDraft(s);return {ok:true,workflow:s};
+  j.parts=j.parts.filter(x=>x!==p);if(!isSmartKey(p.name))advanceStage(s,j,by);j.updatedAt=stamp();history(s,'Part removed',p.name,id,by);autoDraft(s);return {ok:true,workflow:s};
  }
  if(type==='removeOrder'){
   const o=s.orders.find(o=>o.id===cmd.orderId);if(!o)throw Error('Order not found.');
@@ -343,6 +361,7 @@ function apply(state,assets,cmd,by='Administrator'){
      history(s,'Parts received',line.name+' × '+line.qty,line.assetId,by);
     }else{
      p.fitted+=line.qty;p.lastProgressAt=stamp();p.lastProgressBy=by;
+     advanceStage(s,j,by);
      history(s,'Part fitted',line.name+' × '+line.qty,line.assetId,by);
     }
     j.updatedAt=stamp();
@@ -503,7 +522,10 @@ function apply(state,assets,cmd,by='Administrator'){
  }else if(type==='addPart'){
   const name=clip(cmd.name,160);if(!name)throw Error('Part name is required.');
   const qty=asQty(cmd.qty,1);job.parts.push({id:uid(),name,qty,received:0,fitted:0,sourceKey:'',notes:clip(cmd.notes,200),createdAt:stamp()});
-  if(job.status==='Received'||job.status==='Inspected'||job.status==='Ready for Repair')job.status='Awaiting Parts';
+  if(!isSmartKey(name)){
+   if(job.qc){job.qc['Required parts fitted']=false;job.qc['Final clean & sign-off']=false;}
+   advanceStage(s,job,by);
+  }
   history(s,'Part required',`${name} × ${qty}`,id,by);
  }else if(type==='receivePart'){
   if(['Completed','On Hold'].includes(job.status))throw Error('Change this job stage before receiving parts.');
@@ -545,14 +567,16 @@ function apply(state,assets,cmd,by='Administrator'){
    job.qc['Required parts fitted']=false;
    history(s,'Quality control reset','Required parts fitted check reset after fitted quantity correction',id,by);
   }
-  if(job.status==='Quality Control')job.status='Repair In Progress';
+  advanceStage(s,job,by);
   history(s,'Part fitted reversed',p.name+' × '+quantity+' · '+current+' → '+p.fitted+' fitted; '+note,id,by);
  }else if(type==='fitPart'){
   const p=job.parts.find(x=>x.id===cmd.partId);if(!p)throw Error('Part not found.');if(cmd.cosmeticEvent==='check'&&(!isCosmetic(p.name)||['Completed','On Hold'].includes(job.status)))throw Error('This cosmetic work is locked or no longer available.');if(cmd.cosmeticEvent==='check'&&(cmd.expectedFitted!==p.fitted||cmd.expectedReceived!==p.received))throw Error('Cosmetic progress changed. Refresh before checking this work again.');const qty=asQty(cmd.qty,1);
   if(qty+p.fitted>p.received)throw Error('Cannot fit more parts than have been received.');p.fitted+=qty;
+  advanceStage(s,job,by);
   history(s,isCosmetic(p.name)?'Respray checked':'Part fitted',`${p.name} × ${qty}`,id,by);
  }else if(type==='qc'){
-  if(!QC.includes(cmd.check))throw Error('Unknown QC check.');job.qc[cmd.check]=cmd.passed===true;
+  if(!QC.includes(cmd.check))throw Error('Unknown QC check.');job.qc=job.qc||{};job.qc[cmd.check]=cmd.passed===true;
+  advanceStage(s,job,by);
   history(s,'Quality control',`${cmd.check}: ${cmd.passed===true?'Passed':'Not complete'}`,id,by);
  }else if(type==='createOrder'){
   const supplier=clip(cmd.supplier,120);if(!supplier)throw Error('Supplier is required.');
@@ -584,5 +608,5 @@ function outstanding(state){const s=init(state);const output=[];
  for(const j of Object.values(s.jobs))for(const p of j.parts){const ordered=s.orders.filter(o=>o.status!=='Draft').flatMap(o=>o.lines).filter(l=>l.assetId===j.assetId&&l.partId===p.id).reduce((n,l)=>n+l.qty-l.received,0);output.push({...p,assetId:j.assetId,toOrder:Math.max(0,p.qty-p.received-ordered),onOrder:ordered});}
  return output;
 }
-module.exports={completeDispatchedRespray,init,ensure,syncRefurb,apply,outstanding,autoDraft,STATUSES,PART_STATUSES,QC};
+module.exports={advanceStage,completeDispatchedRespray,init,ensure,syncRefurb,apply,outstanding,autoDraft,STATUSES,PART_STATUSES,QC};
 

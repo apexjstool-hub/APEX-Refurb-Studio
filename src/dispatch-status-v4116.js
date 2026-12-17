@@ -8,7 +8,7 @@
  const number=v=>Math.max(0,Number(v)||0);
  function status(job,workflow){
   if(!job)return null;
-  const parts=Array.isArray(job.parts)?job.parts:[],replacement=parts.filter(p=>!cosmetic(p.name)),respray=parts.filter(p=>cosmetic(p.name));
+  const parts=Array.isArray(job.parts)?job.parts:[],replacement=parts.filter(p=>!cosmetic(p.name)&&!/\bsmart[\s_-]*key\b/i.test(p.name)),respray=parts.filter(p=>cosmetic(p.name));
   const complete=rows=>rows.every(p=>number(p.fitted)>=number(p.qty));
   const partsDone=complete(replacement),resprayDone=complete(respray);
   const qcDone=checks.every(k=>job.qc?.[k]===true);

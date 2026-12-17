@@ -305,6 +305,26 @@ async function cloudInventoryCall(method,route,payload,expectedRevision){
    try{
     const r=await cloudFetch('/rest/v1/rpc/apex_microdream_dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_command:payload}),signal:AbortSignal.timeout(20000)});
     const result=await r.json();
+    if(r.ok&&result?.ok&&payload.type==='inspectMicrodreamAssets'){
+     // This RPC commits the inspection separately. Never replay it on a revision conflict.
+     for(let attempt=0;attempt<2;attempt++){
+      const current=await cloudWorkflowGet();
+      if(!current.ok)continue;
+      const record=current.workflow.resprayPallets.find(d=>d.id===payload.dispatchId);
+      let changed=false;
+      for(const id of payload.assetIds||[]){
+       const row=record?.manifest?.find(m=>m.assetId===id&&m.inspectedAt);
+       const job=current.workflow.jobs[id];
+       if(row&&job&&row.parts.every(t=>job.parts.some(p=>p.id===t.partId&&p.fitted===p.qty))){
+        if(workflow.advanceStage(current.workflow,job,cloudSession?.email||'staff'))changed=true;
+       }
+      }
+      if(!changed)return result;
+      const saved=await cloudWorkflowWrite(current.revision,current.workflow);
+      if(saved.ok)return {...result,workflow:saved.workflow};
+     }
+     return {...result,stageWarning:'Inspection saved. Refresh and check the job stage before continuing.'};
+    }
     return r.ok?result:{ok:false,error:result.message||'Microdream dispatch unavailable.'};
    }catch{return {ok:false,error:'Could not confirm the Microdream change. Refresh before retrying.'};}
   }

@@ -212,6 +212,11 @@
   $('wsScanForm').addEventListener('submit',e=>{e.preventDefault();loadCode($('wsScanInput').value);});
  // Existing APEX modal dialogs own receipt, fitting, QC and job edits.
  // Re-read the canonical workflow after each dialog closes.
+ window.addEventListener('apex:workflow-updated',()=>{
+  if(active()&&selected&&window.ApexWorkflowSnapshot?.jobs?.[selected]){
+   workflow=window.ApexWorkflowSnapshot;renderWorkstation();
+  }
+ });
  const layer=$('modalLayer');
  if(layer&&typeof MutationObserver!=='undefined'){
   let wasOpen=!layer.classList.contains('hidden');
