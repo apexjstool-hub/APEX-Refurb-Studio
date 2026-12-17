@@ -217,14 +217,14 @@ function adminPasswordModal(){
  $('adminPasswordForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);if(f.get('next')!==f.get('confirm')){$('adminPasswordError').textContent='Passwords do not match.';return;}const r=await api.changePassword(f.get('old'),f.get('next'));if(!r.ok){$('adminPasswordError').textContent=r.error||'Could not update password.';return;}closeModal();notify('Admin password updated');};
 }
 function updateConnection(online=true){$('connectionLabel').textContent=syncMode==='cloud'?'Shared cloud inventory':syncMode==='shared'?'Shared inventory hub':'Local workspace';$('connectionDetail').textContent=syncMode==='cloud'?(online?'Connected to Supabase':'Cloud inventory unavailable'):syncMode==='shared'?(online?'Connected · auto-refresh':'Hub unavailable'):'This computer only';$('syncHint').textContent=syncMode==='cloud'?(online?'● CLOUD CONNECTED':'● CLOUD OFFLINE'):syncMode==='shared'?(online?'● SHARED LIVE · 4s':'● OFFLINE'):'● LOCAL LIVE';$('syncHint').style.color=online?'#8be4bc':'#f3b58c';}
-async function refresh(silent=false){
+async function refresh(silent=false,forceFull=false){
  if(syncBusy)return;
  syncBusy=true;
  try{
   // Read-only polling can ask the Hub for a version only. Force a complete
   // re-read every 60 seconds, after explicit writes, and after reconnection.
   const useVersion=Boolean(silent&&syncMode==='shared'&&Number.isSafeInteger(lastHubVersion)&&Date.now()-lastFullRefreshAt<60000);
-  const r=await api.list(useVersion?lastHubVersion:(silent&&syncMode==='cloud'?{background:true}:undefined));
+  const r=await api.list(forceFull?undefined:useVersion?lastHubVersion:(silent&&syncMode==='cloud'?{background:true}:undefined));
   if(r.ok){
    if(r.mode==='cloud')syncMode='cloud';
    if(r.unchanged){updateConnection(true);return;}
@@ -244,6 +244,7 @@ async function refresh(silent=false){
    lastFullRefreshAt=Date.now();
    if(syncMode==='cloud'){cloudRefreshFailed=false;cloudLastRefresh=Date.now();}
    render();updateAssetPalletReference();updateConnection(true);
+   return true;
   }else{lastHubVersion=null;if(syncMode==='cloud')cloudRefreshFailed=true;updateConnection(false);if(!silent)notify(r.error);}
  }catch(e){lastHubVersion=null;if(syncMode==='cloud')cloudRefreshFailed=true;updateConnection(false);if(!silent)notify(e.message||'Inventory refresh failed');}
  finally{syncBusy=false;}
@@ -447,9 +448,29 @@ let inventorySearchTimer;
 $('inventorySearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(inventoryLookupTimer);resolveScan(e.currentTarget.value);}});
 let inventoryLookupTimer;
 $('inventorySearch').addEventListener('input',()=>{clearTimeout(inventoryLookupTimer);const value=$('inventorySearch').value.trim();if(!value)return;inventoryLookupTimer=setTimeout(()=>{const code=(window.ApexAssetLabelQR?.readAssetId(value)||value).toUpperCase(),found=items.some(a=>a.id===code);if(found)inventoryLookupFeedback(true);else if(!items.some(a=>[a.id,a.model,a.manufacturer,a.serial].some(v=>String(v||'').toLowerCase().includes(value.toLowerCase()))))inventoryLookupFeedback(false);},650);});
-api.onInventoryArrived?.(event=>{if(currentPage==='asset'&&dirty)return;if(!$('modalLayer').classList.contains('hidden'))return;refresh(true);if(event?.open)setPage('inventory');});
+let arrivalTimer=null,arrivalPending=false,arrivalSession=0;
+function scheduleArrival(delay=0){
+ if(arrivalTimer!==null)return;
+ arrivalTimer=setTimeout(async()=>{
+  arrivalTimer=null;
+  if(!arrivalPending||$('appPage').classList.contains('hidden'))return;
+  if(syncBusy||(currentPage==='asset'&&dirty)||!$('modalLayer').classList.contains('hidden')){
+   scheduleArrival(500);return;
+  }
+  arrivalPending=false;
+  const session=arrivalSession;
+  const loaded=await refresh(true,true);
+  if(!loaded&&arrivalSession===session){arrivalPending=true;scheduleArrival(5000);}
+ },delay);
+}
+api.onInventoryArrived?.(event=>{
+ if($('appPage').classList.contains('hidden'))return;
+ if(event?.open&&!(currentPage==='asset'&&dirty)&&$('modalLayer').classList.contains('hidden'))setPage('inventory');
+ arrivalPending=true;
+ scheduleArrival();
+});
 $('globalSearch').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();resolveScan(e.target.value);e.target.value='';}};
-$('sidebarUser').onclick=async()=>{if(currentPage==='asset'&&dirty&&!await apexConfirm('Sign out without saving changes?',{title:'Sign out and discard changes?',tone:'warning',confirmLabel:'Sign out'}))return;window.ApexNotificationSession.stop();stopCamera();closeModal();await api.logout();items=[];inventoryIndex=null;syncMode='local';lastHubVersion=null;dirty=false;$('appPage').classList.add('hidden');$('loginPage').classList.remove('hidden');await restoreLoginChoice();($('loginPass').required?$('loginPass'):$('loginForm').querySelector('[type=submit]'))?.focus();};
+$('sidebarUser').onclick=async()=>{if(currentPage==='asset'&&dirty&&!await apexConfirm('Sign out without saving changes?',{title:'Sign out and discard changes?',tone:'warning',confirmLabel:'Sign out'}))return;window.ApexNotificationSession.stop();stopCamera();closeModal();arrivalSession++;clearTimeout(arrivalTimer);arrivalTimer=null;arrivalPending=false;await api.logout();items=[];inventoryIndex=null;syncMode='local';lastHubVersion=null;dirty=false;$('appPage').classList.add('hidden');$('loginPage').classList.remove('hidden');await restoreLoginChoice();($('loginPass').required?$('loginPass'):$('loginForm').querySelector('[type=submit]'))?.focus();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modalLayer').classList.contains('hidden')&&!$('modalClose').classList.contains('hidden'))closeModal();});
 // Refresh only while the workspace is in use. Background windows do not need
 // repeated IPC/network requests; resuming the window triggers a fresh check.

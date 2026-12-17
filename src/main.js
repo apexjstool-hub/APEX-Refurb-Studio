@@ -409,6 +409,7 @@ async function cloudInventoryCall(method,route,payload,expectedRevision){
   if(rows.some(row=>!row?.payload?.id||!Number.isSafeInteger(Number(row.revision))))
    return {ok:false,error:'Cloud returned an invalid asset. Inventory was not refreshed.'};
   const items=rows.map(r=>core.normalize(r.payload));
+  if(route==='/v1/items?arrival=1')return {ok:true,items:items.filter(x=>!x.deletedAt),mode:'cloud'};
   const meta=refreshedMeta||await cloudMeta();
   if(!meta.ok)return meta;
   const nextRevisions=new Map(rows.map(row=>[row.payload.id,Number(row.revision)]));
@@ -423,7 +424,7 @@ async function cloudInventoryCall(method,route,payload,expectedRevision){
  }catch{return {ok:false,error:'Cloud inventory cannot be reached. No local data shown.'};}
 }
 function arrivalWorkspace(){return authMode==='cloud'?'cloud:'+cloudSession?.url+':'+cloudSession?.userId:'hub:'+(hubConfig()?.url||'local');}
-function observeArrivals(result){if(!authenticated)return result;const added=arrivalTracker.observe(result,arrivalWorkspace());if(added.length)intakeNotification?.show(added).catch(error=>console.warn('Inventory notification:',error.message));return result;}
+function observeArrivals(result){if(!authenticated)return result;const added=arrivalTracker.observe(result,arrivalWorkspace());if(added.length&&win&&!win.isDestroyed())win.webContents.send('apex:inventory-arrived',{ids:added.map(item=>item.id),open:false});if(added.length)intakeNotification?.show(added).catch(error=>console.warn('Inventory notification:',error.message));return result;}
 async function inventoryCall(method,route,payload,local){if(authMode==='cloud')return cloudInventoryCall(method,route,payload);const h=hubConfig();if(h)return hubRequest(method,route,payload,h);return local();}
 function ipv4Addresses(){
  const arr=[];
@@ -982,7 +983,10 @@ app.whenReady().then(()=>{
  const arrivalTimer=setInterval(async()=>{
   if(arrivalPollBusy||!authenticated||!win||win.isDestroyed()||(authMode==='local'&&loadDB().user.mustChangePassword))return;
   arrivalPollBusy=true;const workspace=arrivalWorkspace();
-  try{const result=await inventoryCall('GET','/v1/items',null,()=>localList());if(authenticated&&workspace===arrivalWorkspace())observeArrivals(result);}
+  try{
+   // Notification polling must never advance the editor revisions or list cache.
+   const result=authMode==='cloud'?await cloudInventoryCall('GET','/v1/items?arrival=1',null):await inventoryCall('GET','/v1/items',null,()=>localList());
+   if(authenticated&&workspace===arrivalWorkspace())observeArrivals(result);}
   catch(error){/* Failed reads never create notifications or replace the baseline. */}
   finally{arrivalPollBusy=false;}
  },15000);arrivalTimer.unref();
